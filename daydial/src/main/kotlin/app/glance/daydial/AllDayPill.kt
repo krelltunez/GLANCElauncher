@@ -33,7 +33,8 @@ import androidx.compose.ui.unit.sp
 /**
  * The "All Day" pill beside the dial: one wrapping row of all-day items as chips (a 6dp dot in
  * the muted colour plus the title, incomplete first), and a second wrapping row for the
- * deadlines (a rose dot). Each chip is a button; rows wrap rather than truncate.
+ * deadlines (a rose dot). Each chip is a button; rows wrap rather than truncate, and a chip
+ * ellipsises only when its title is longer than the whole row.
  *
  * With [singleLine] (a phone, where the pill sits under a full-width dial) each row is exactly
  * one line: the chips that fit, then "+N" for the rest, which calls [onMore]. A wrapping pill
@@ -144,7 +145,6 @@ private fun ChipRow(
                         fontFamily = sans,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 260.dp),
                     )
                 }
             }

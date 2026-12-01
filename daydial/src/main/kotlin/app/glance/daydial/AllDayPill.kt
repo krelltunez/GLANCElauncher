@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package app.glance.daydial
 
 import androidx.compose.foundation.background
@@ -7,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +35,8 @@ import androidx.compose.ui.unit.sp
  *
  * With [singleLine] (a phone, where the pill sits under a full-width dial) each row is exactly
  * one line: the chips that fit, then "+N" for the rest, which calls [onMore]. A wrapping pill
- * grew to three or four lines and took that height from the dial.
+ * grew to three or four lines and took that height from the dial. [maxLines] caps a wrapping
+ * row the same way, for a host that measures how many lines it has room for.
  *
  * [ink] is the text colour of the surface the pill sits on: [DialColors.Ink] (white) on the dark
  * face, the host's text colour on a light one. A dark [ink] also deepens the all-day dots, which
@@ -55,6 +53,8 @@ fun AllDayPill(
     /** Looser padding and row spacing when the host has height to spare. */
     roomy: Boolean = false,
     singleLine: Boolean = false,
+    /** Lines each wrapping row may take; past it, "+N" (which calls [onMore]) stands for the rest. */
+    maxLines: Int = Int.MAX_VALUE,
     onMore: (() -> Unit)? = null,
     ink: Color = DialColors.Ink,
     onItemTap: (DialBlock) -> Unit = {},
@@ -81,13 +81,13 @@ fun AllDayPill(
             glyph = DialGlyphs.CalendarDays, glyphLabel = "All day",
             chips = sorted.take(maxChips), overflow = sorted.size - minOf(sorted.size, maxChips),
             empty = "Nothing all day", dotFor = { if (onLight) DialGeometry.deepenColor(it.color) else DialGeometry.muteColor(it.color) },
-            sans = sans, ink = ink, onItemTap = onItemTap, singleLine = singleLine, onMore = onMore,
+            sans = sans, ink = ink, onItemTap = onItemTap, singleLine = singleLine, maxLines = maxLines, onMore = onMore,
         )
         ChipRow(
             glyph = DialGlyphs.CalendarClock, glyphLabel = "Deadlines",
             chips = deadlines.take(maxChips), overflow = deadlines.size - minOf(deadlines.size, maxChips),
             empty = "No deadlines this week", dotFor = { Color(0xFFFB7185) },
-            sans = sans, ink = ink, onItemTap = onItemTap, singleLine = singleLine, onMore = onMore,
+            sans = sans, ink = ink, onItemTap = onItemTap, singleLine = singleLine, maxLines = maxLines, onMore = onMore,
         )
     }
 }
@@ -104,6 +104,7 @@ private fun ChipRow(
     ink: Color,
     onItemTap: (DialBlock) -> Unit,
     singleLine: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
     onMore: (() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -116,47 +117,21 @@ private fun ChipRow(
             Text(empty, color = ink.copy(alpha = 0.35f), fontSize = 14.sp, fontFamily = sans, modifier = Modifier.padding(vertical = 2.dp))
             return@Row
         }
-        if (singleLine) {
-            OneLineChips(
-                items = chips,
-                extra = overflow,
-                chip = { b -> Chip(b, dotFor, sans, ink, onItemTap) },
-                more = { n -> MoreLabel(n, sans, ink, onMore) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            return@Row
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        // The phone's one line caps each chip so several share it; a wrapping row lets a chip
+        // take the whole row before it ellipsises.
+        ChipLines(
+            items = chips,
+            extra = overflow,
+            maxLines = if (singleLine) 1 else maxLines,
+            chip = { b -> Chip(b, dotFor, sans, ink, onItemTap, capped = singleLine) },
+            more = { n -> MoreLabel(n, sans, ink, onMore) },
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            for (b in chips) {
-                Row(
-                    Modifier.clickable { onItemTap(b) }.padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(6.dp).background(dotFor(b), CircleShape))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        titleWithoutTags(b.title),
-                        color = ink.copy(alpha = if (b.completed) 0.4f else 0.85f),
-                        fontSize = 14.sp,
-                        fontFamily = sans,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (overflow > 0) {
-                Text("+$overflow", color = ink.copy(alpha = 0.45f), fontSize = 12.sp, fontFamily = sans, modifier = Modifier.padding(vertical = 2.dp))
-            }
-        }
+        )
     }
 }
 
 @Composable
-private fun Chip(b: DialBlock, dotFor: (DialBlock) -> Color, sans: FontFamily, ink: Color, onItemTap: (DialBlock) -> Unit) {
+private fun Chip(b: DialBlock, dotFor: (DialBlock) -> Color, sans: FontFamily, ink: Color, onItemTap: (DialBlock) -> Unit, capped: Boolean) {
     Row(
         Modifier.clickable { onItemTap(b) }.padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +145,7 @@ private fun Chip(b: DialBlock, dotFor: (DialBlock) -> Color, sans: FontFamily, i
             fontFamily = sans,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 200.dp),
+            modifier = if (capped) Modifier.widthIn(max = 200.dp) else Modifier,
         )
     }
 }
@@ -184,9 +159,9 @@ private fun MoreLabel(n: Int, sans: FontFamily, ink: Color, onMore: (() -> Unit)
 }
 
 /**
- * Chips on exactly one line: as many as fit in order, then "+N" for every chip that did not
- * plus [extra] (those already past the pill's chip limit). The first chip always shows,
- * ellipsised by its own width cap, so a row is never only "+N".
+ * Chips wrapping onto at most [maxLines] lines: as many as fit in order, then "+N" for every
+ * chip that did not plus [extra] (those already past the pill's chip limit). The first chip
+ * always shows, ellipsised to the row, so a row is never only "+N".
  *
  * Each slot is handed its item, never an index into [items]: when a day with fewer chips
  * replaces one with more, the old slots past the new end are recomposed once, with the updated
@@ -194,15 +169,17 @@ private fun MoreLabel(n: Int, sans: FontFamily, ink: Color, onMore: (() -> Unit)
  * paging the dial from a day with two all-day items to one with one).
  */
 @Composable
-private fun <T> OneLineChips(
+private fun <T> ChipLines(
     items: List<T>,
     extra: Int,
+    maxLines: Int,
     chip: @Composable (T) -> Unit,
     more: @Composable (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
         val gap = 12.dp.roundToPx()
+        val lineGap = 2.dp.roundToPx()
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val count = items.size
@@ -211,37 +188,70 @@ private fun <T> OneLineChips(
         // Memoised: a slot may be subcomposed only once per measure pass.
         val moreCache = HashMap<Int, Int>()
         val moreWidths = { n: Int -> if (n <= 0) 0 else moreCache.getOrPut(n) { subcompose("more$n") { more(n) }.first().measure(loose).width } }
-        val shown = OneLineFit.shown(widths, extra, width, gap, moreWidths)
+        val shown = ChipFit.shown(widths, extra, width, gap, maxLines, moreWidths)
         val hidden = count - shown + extra
         val morePlaceable = if (hidden > 0) subcompose("moreFinal") { more(hidden) }.first().measure(loose) else null
-        val height = (placeables.take(shown).maxOfOrNull { it.height } ?: 0).coerceAtLeast(morePlaceable?.height ?: 0)
+        val pieces = placeables.take(shown) + listOfNotNull(morePlaceable)
+        val lines = ChipFit.lines(pieces.map { it.width }, width, gap, maxLines)
+        var from = 0
+        val lineHeights = lines.map { n -> pieces.subList(from, from + n).maxOf { it.height }.also { from += n } }
+        val height = lineHeights.sum() + lineGap * (lines.size - 1).coerceAtLeast(0)
         layout(width, height) {
-            var x = 0
-            for (i in 0 until shown) {
-                val p = placeables[i]
-                p.place(x, (height - p.height) / 2)
-                x += p.width + gap
+            var i = 0
+            var y = 0
+            lines.forEachIndexed { line, n ->
+                var x = 0
+                repeat(n) {
+                    val p = pieces[i++]
+                    p.place(x, y + (lineHeights[line] - p.height) / 2)
+                    x += p.width + gap
+                }
+                y += lineHeights[line] + lineGap
             }
-            morePlaceable?.place(x, (height - morePlaceable.height) / 2)
         }
     }
 }
 
-/** How many chips fit on one line beside the "+N" they leave. Pure, for [OneLineChips]. */
-object OneLineFit {
+/** How chips wrap, and how many fit in a capped number of lines. Pure, for [ChipLines]. */
+object ChipFit {
     /**
-     * The count of leading chips (of [widths]) that fit in [available] with [gap] between
-     * pieces, leaving room for "+N" whenever anything is hidden ([moreWidth] of the hidden
-     * count, 0 for none). At least one when there are any chips.
+     * Pieces of [widths] laid greedily into lines of [available] with [gap] between them, as
+     * the count on each line. A piece wider than a line has one to itself; past [maxLines] the
+     * rest stay on the last line.
      */
-    fun shown(widths: List<Int>, extra: Int, available: Int, gap: Int, moreWidth: (Int) -> Int): Int {
+    fun lines(widths: List<Int>, available: Int, gap: Int, maxLines: Int = Int.MAX_VALUE): List<Int> {
+        val lines = mutableListOf<Int>()
+        var x = 0
+        for (w in widths) {
+            if (lines.isEmpty() || (x + gap + w > available && lines.size < maxLines)) {
+                lines += 1
+                x = w
+            } else {
+                lines[lines.lastIndex] = lines.last() + 1
+                x += gap + w
+            }
+        }
+        return lines
+    }
+
+    /**
+     * The count of leading chips (of [widths]) that fit in [maxLines] lines of [available],
+     * leaving room for "+N" whenever anything is hidden ([moreWidth] of the hidden count, 0 for
+     * none). At least one when there are any chips.
+     */
+    fun shown(widths: List<Int>, extra: Int, available: Int, gap: Int, maxLines: Int, moreWidth: (Int) -> Int): Int {
         if (widths.isEmpty()) return 0
         for (k in widths.size downTo 1) {
             val hidden = widths.size - k + extra
-            val chipsWidth = widths.take(k).sum() + gap * (k - 1)
-            val total = if (hidden > 0) chipsWidth + gap + moreWidth(hidden) else chipsWidth
-            if (total <= available) return k
+            val pieces = if (hidden > 0) widths.take(k) + moreWidth(hidden) else widths.take(k)
+            if (lines(pieces, available, gap).size <= maxLines) return k
         }
         return 1
     }
+}
+
+/** The phone pill's one-line rows: [ChipFit.shown] with one line. */
+object OneLineFit {
+    fun shown(widths: List<Int>, extra: Int, available: Int, gap: Int, moreWidth: (Int) -> Int): Int =
+        ChipFit.shown(widths, extra, available, gap, maxLines = 1, moreWidth = moreWidth)
 }

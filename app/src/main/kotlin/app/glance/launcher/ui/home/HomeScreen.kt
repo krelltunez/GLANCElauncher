@@ -270,14 +270,19 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                 // Everything takes its natural height except the week strip, which gets what is left.
                 // The lastGLANCE cards give way first: the column measures itself with two, one and
                 // no next-up rows and keeps the first that leaves the strip a usable height, so a
-                // shorter tablet drops rows rather than crushing the strip.
+                // shorter tablet drops rows rather than crushing the strip. Then the pill's rows
+                // give up lines, the rest behind "+N", so a long week of deadlines never pushes
+                // the pinned row and the search bar off the screen.
                 AdaptiveColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     gap = gap, minStrip = 56.dp, comfortableStrip = 120.dp, maxStrip = 220.dp,
-                    above = {
+                    above = { pillLines ->
                         HomeHeader(controller)
                         if (!availability.dayGlanceInstalled || !availability.lastGlanceInstalled) InstallBanner(availability.dayGlanceInstalled, availability.lastGlanceInstalled)
-                        AllDayPill(allDayBlocks, Modifier.fillMaxWidth(), deadlines = deadlineBlocks, title = "All day & deadlines", ink = GlanceTheme.colors.text, roomy = !tight) { b -> GlanceIntents.openTask(context, b.id) }
+                        AllDayPill(
+                            allDayBlocks, Modifier.fillMaxWidth(), deadlines = deadlineBlocks, title = "All day & deadlines", ink = GlanceTheme.colors.text, roomy = !tight,
+                            maxLines = pillLines, onMore = { GlanceIntents.openDayGlance(context, "dayglance://today") },
+                        ) { b -> GlanceIntents.openTask(context, b.id) }
                         Spacer(Modifier.height(gap))
                         DialLegend(breakdown, Modifier.fillMaxWidth(), columns = 4, compact = tight, ink = GlanceTheme.colors.text)
                     },
@@ -332,9 +337,11 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
 /**
  * The landscape column's layout: [above] and [below] take their natural heights, [strip] the
  * rest. [below] is composed with 2, 1 and then 0 lastGLANCE rows, and the first that leaves the
- * strip at least [comfortableStrip] wins; failing all three, no rows and the strip at whatever is
- * left, never under [minStrip]. Leftover beyond [maxStrip] stays empty under the strip, so the
- * pieces below keep their place at the foot of the column.
+ * strip at least [comfortableStrip] wins. Failing all three, [above] is composed with its pill
+ * capped at [pillLineCaps] lines per row, most first, with no rows below; failing those too, the
+ * smallest cap and the strip at whatever is left, never under [minStrip]. Leftover beyond
+ * [maxStrip] stays empty under the strip, so the pieces below keep their place at the foot of
+ * the column.
  */
 @Composable
 private fun AdaptiveColumn(
@@ -343,24 +350,36 @@ private fun AdaptiveColumn(
     minStrip: Dp,
     comfortableStrip: Dp,
     maxStrip: Dp,
-    above: @Composable ColumnScope.() -> Unit,
+    above: @Composable ColumnScope.(pillLines: Int) -> Unit,
     strip: @Composable () -> Unit,
     below: @Composable ColumnScope.(rows: Int) -> Unit,
+    pillLineCaps: IntProgression = 7 downTo 1,
 ) {
     SubcomposeLayout(modifier) { constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val loose = Constraints(maxWidth = width)
         val gapPx = gap.roundToPx()
-        val abovePlaceables = subcompose("above") { Column(Modifier.fillMaxWidth(), content = above) }.map { it.measure(loose) }
-        val aboveHeight = abovePlaceables.sumOf { it.height }
+        val comfortable = comfortableStrip.roundToPx()
+        fun measureAbove(lines: Int) =
+            subcompose("above-$lines") { Column(Modifier.fillMaxWidth()) { above(lines) } }.map { it.measure(loose) }
+        fun measureBelow(rows: Int) =
+            subcompose("below-$rows") { Column(Modifier.fillMaxWidth()) { below(rows) } }.map { it.measure(loose) }
 
+        var abovePlaceables = measureAbove(Int.MAX_VALUE)
         var belowPlaceables: List<Placeable> = emptyList()
         var leftover = 0
         for (rows in intArrayOf(2, 1, 0)) {
-            belowPlaceables = subcompose("below-$rows") { Column(Modifier.fillMaxWidth()) { below(rows) } }.map { it.measure(loose) }
-            leftover = height - aboveHeight - belowPlaceables.sumOf { it.height } - 2 * gapPx
-            if (leftover >= comfortableStrip.roundToPx()) break
+            belowPlaceables = measureBelow(rows)
+            leftover = height - abovePlaceables.sumOf { it.height } - belowPlaceables.sumOf { it.height } - 2 * gapPx
+            if (leftover >= comfortable) break
+        }
+        // No rows below and still crowded: the pill gives up lines.
+        val belowHeight = belowPlaceables.sumOf { it.height }
+        for (lines in pillLineCaps) {
+            if (leftover >= comfortable) break
+            abovePlaceables = measureAbove(lines)
+            leftover = height - abovePlaceables.sumOf { it.height } - belowHeight - 2 * gapPx
         }
         val stripHeight = leftover.coerceIn(minStrip.roundToPx(), maxStrip.roundToPx())
         val stripPlaceables = subcompose("strip", strip).map { it.measure(Constraints(maxWidth = width, minHeight = stripHeight, maxHeight = stripHeight)) }

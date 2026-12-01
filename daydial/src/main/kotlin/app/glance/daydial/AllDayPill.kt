@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -163,6 +164,10 @@ private fun MoreLabel(n: Int, sans: FontFamily, ink: Color, onMore: (() -> Unit)
  * chip that did not plus [extra] (those already past the pill's chip limit). The first chip
  * always shows, ellipsised to the row, so a row is never only "+N".
  *
+ * A plain [Layout], not a SubcomposeLayout: the portrait tablet sizes the pill's row with
+ * `IntrinsicSize.Max`, and a SubcomposeLayout cannot answer intrinsic measurements (it threw).
+ * So every "+N" the row could need is composed up front, and only the one that fits is placed.
+ *
  * Each slot is handed its item, never an index into [items]: when a day with fewer chips
  * replaces one with more, the old slots past the new end are recomposed once, with the updated
  * [chip], before the layout drops them, and an index would read past the new list (the crash
@@ -177,26 +182,32 @@ private fun <T> ChipLines(
     more: @Composable (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
+    // Hidden counts run from [extra] (every chip shows) to items.size - 1 + extra (only the first).
+    val mostHidden = (items.size - 1 + extra).coerceAtLeast(0)
+    Layout(
+        contents = listOf(
+            { for (item in items) chip(item) },
+            { for (n in 1..mostHidden) more(n) },
+        ),
+        modifier = modifier,
+    ) { (chipMeasurables, moreMeasurables), constraints ->
         val gap = 12.dp.roundToPx()
         val lineGap = 2.dp.roundToPx()
-        val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val count = items.size
-        val placeables = items.mapIndexed { i, item -> subcompose("chip$i") { chip(item) }.first().measure(loose) }
-        val widths = placeables.map { it.width }
-        // Memoised: a slot may be subcomposed only once per measure pass.
-        val moreCache = HashMap<Int, Int>()
-        val moreWidths = { n: Int -> if (n <= 0) 0 else moreCache.getOrPut(n) { subcompose("more$n") { more(n) }.first().measure(loose).width } }
-        val shown = ChipFit.shown(widths, extra, width, gap, maxLines, moreWidths)
-        val hidden = count - shown + extra
-        val morePlaceable = if (hidden > 0) subcompose("moreFinal") { more(hidden) }.first().measure(loose) else null
-        val pieces = placeables.take(shown) + listOfNotNull(morePlaceable)
-        val lines = ChipFit.lines(pieces.map { it.width }, width, gap, maxLines)
+        val placeables = chipMeasurables.map { it.measure(loose) }
+        val morePlaceables = moreMeasurables.map { it.measure(loose) }
+        val moreWidth = { n: Int -> if (n <= 0) 0 else morePlaceables[n - 1].width }
+        // Unbounded (an intrinsic-width query): everything on one line.
+        val available = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val shown = ChipFit.shown(placeables.map { it.width }, extra, available, gap, maxLines, moreWidth)
+        val hidden = items.size - shown + extra
+        val pieces = placeables.take(shown) + listOfNotNull(morePlaceables.getOrNull(hidden - 1))
+        val lines = ChipFit.lines(pieces.map { it.width }, available, gap, maxLines)
         var from = 0
         val lineHeights = lines.map { n -> pieces.subList(from, from + n).maxOf { it.height }.also { from += n } }
         val height = lineHeights.sum() + lineGap * (lines.size - 1).coerceAtLeast(0)
-        layout(width, height) {
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else pieces.sumOf { it.width } + gap * (pieces.size - 1).coerceAtLeast(0)
+        layout(width.coerceAtLeast(constraints.minWidth), height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
             var i = 0
             var y = 0
             lines.forEachIndexed { line, n ->

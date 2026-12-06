@@ -250,8 +250,9 @@ The search bar searches GLANCE data as well as apps, and doubles as quick captur
 
 - **Scope**: installed apps and their shortcuts (D47); Settings pages; phone contacts, when
   the user turns that on; dayGLANCE tasks, projects and goals; lastGLANCE chores and people;
-  arithmetic; and a web search at the end (D49). It opens with suggested apps and the recent
-  queries that led somewhere (D41).
+  arithmetic; and a web search at the end (D49). It opens with one row of suggested apps,
+  notification history while it is on, and the recent queries that led somewhere as pills
+  (D41, D83).
 - **Quick capture**: dayGLANCE's natural-language grammar (`quickAddParser.js`: times, ranges,
   dates, durations, the `@ ~ $ % !` sigils) creates a task; recurrence phrases stay in the
   title for the app (D7). The `lg ` prefix or the chip routes to lastGLANCE: a unique chore

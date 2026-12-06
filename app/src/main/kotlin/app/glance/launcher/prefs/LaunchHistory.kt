@@ -70,4 +70,7 @@ object RecentSearches {
         if (q.length < 2) return list
         return (listOf(q) + list.filterNot { it.equals(q, ignoreCase = true) }).take(MAX)
     }
+
+    /** [list] without [query] (a pill's X), the rest in their order. */
+    fun remove(list: List<String>, query: String): List<String> = list.filterNot { it.equals(query.trim(), ignoreCase = true) }
 }

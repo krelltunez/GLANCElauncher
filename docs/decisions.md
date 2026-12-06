@@ -949,7 +949,11 @@ entries by number, so the numbers never change. Files and pull requests named "i
     a heading per day, a chip per app, a tap to open an entry in full with Open, Copy and
     Delete. Clear sits on a line over the list with the count, not in the header, where it
     crowded the title on a phone. It opens from Settings, from the row search shows before anything is typed, and
-    from a search for its name. Home's header got no button: with three app icons it has no
+    from a search for its name. Search's opening screen was trimmed to make room for that row:
+    one row of suggested apps where there were two, then notification history, then the
+    recent searches as pills, each with an X of its own, where each had taken a row; and the
+    field's hint is "Search or type" on Home and in the overlay, whichever app capture writes
+    to, since the chip names the app and the long hint was cut off on a phone. Home's header got no button: with three app icons it has no
     room on a phone. The listener class keeps the name `NotificationDotsService`, since the
     user's grant is recorded against the component name and a rename would drop it.
 

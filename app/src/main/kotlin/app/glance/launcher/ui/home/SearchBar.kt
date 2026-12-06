@@ -5,6 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -118,7 +122,7 @@ fun SearchBarTrigger(controller: LauncherController, modifier: Modifier = Modifi
             Icon(Icons.Filled.Search, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                placeholderFor(effectiveTarget),
+                SEARCH_HINT,
                 color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -131,8 +135,11 @@ fun SearchBarTrigger(controller: LauncherController, modifier: Modifier = Modifi
     }
 }
 
-private fun placeholderFor(target: CaptureTarget) =
-    if (target == CaptureTarget.DAYGLANCE) "Search, or type a task: \"call dentist tomorrow 2pm\"" else "Log a done or add an item in lastGLANCE"
+/**
+ * The field's hint, on Home and in the overlay, whichever app capture writes to: the chip beside
+ * the field names the app, and the overlay's own text says what can be typed.
+ */
+private const val SEARCH_HINT = "Search or type"
 
 /** The mic: a tap listens in the launcher (red while it does), a long press opens dayGLANCE's voice capture. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -334,7 +341,7 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
                 decorationBox = { inner ->
                     Box {
                         if (query.isEmpty()) {
-                            Text(if (listening) "Listening…" else placeholderFor(effectiveTarget), color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (listening) "Listening…" else SEARCH_HINT, color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         inner()
                     }
@@ -379,10 +386,12 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
 }
 
 /**
- * What search shows before anything is typed: the apps used most from the launcher (frecency,
- * [app.glance.launcher.prefs.LaunchHistory]) and the recent queries that led somewhere, a tap
- * on one putting it back in the field.
+ * What search shows before anything is typed: one row of the apps used most from the launcher
+ * (frecency, [app.glance.launcher.prefs.LaunchHistory]), notification history while it is on,
+ * and the recent queries that led somewhere as pills, a tap on one putting it back in the field
+ * and its X dropping it.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SearchSuggestions(
     controller: LauncherController,
@@ -399,42 +408,23 @@ private fun SearchSuggestions(
     val recentSearches by prefs.recentSearches.collectAsState()
     val byKey = remember(apps) { apps.associateBy { it.key } }
     val suggested = remember(history, byKey, hidden) {
-        history.frequent(8, System.currentTimeMillis()) { it in byKey && it !in hidden }.mapNotNull { byKey[it] }
+        history.frequent(SUGGESTED_APPS, System.currentTimeMillis()) { it in byKey && it !in hidden }.mapNotNull { byKey[it] }
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         if (suggested.isNotEmpty()) {
             SectionLabel("Suggested apps")
-            // Four to a row, as the drawer.
-            for (row in suggested.chunked(4)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    for (entry in row) {
-                        Column(
-                            Modifier.weight(1f).clickable { onLaunch(entry) }.padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            AppIcon(entry, controller.graph.apps, size = 44.dp)
-                            Text(entry.label, color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
-                        }
+            // One row, four across as the drawer: the screen is for typing, and the drawer has the rest.
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                for (entry in suggested) {
+                    Column(
+                        Modifier.weight(1f).clickable { onLaunch(entry) }.padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AppIcon(entry, controller.graph.apps, size = 44.dp)
+                        Text(entry.label, color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
                     }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        if (recentSearches.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel("Recent searches", Modifier.weight(1f))
-                Text("Clear", color = c.textMuted, fontSize = 12.sp, modifier = Modifier.clickable { prefs.clearRecentSearches() }.padding(8.dp))
-            }
-            for (q in recentSearches) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { onQuery(q) }.padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(GlanceIcons.History, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(q, color = c.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                repeat(SUGGESTED_APPS - suggested.size) { Spacer(Modifier.weight(1f)) }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -449,9 +439,48 @@ private fun SearchSuggestions(
             }
             Spacer(Modifier.height(12.dp))
         }
+        if (recentSearches.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Recent searches", Modifier.weight(1f))
+                Text("Clear", color = c.textMuted, fontSize = 12.sp, modifier = Modifier.clickable { prefs.clearRecentSearches() }.padding(8.dp))
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                for (q in recentSearches) RecentSearchPill(q, onPick = { onQuery(q) }, onRemove = { prefs.removeRecentSearch(q) })
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         Text(
             "Apps and their shortcuts, Settings pages, tasks, projects, goals, chores and people, and sums like 12*7. Type a task to add it; \"lg \" or the chip for lastGLANCE. Tap the mic to say it instead, or a command: open, call, text, timer, alarm, navigate, add, talked to. Hold the mic for dayGLANCE's voice capture.",
             color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/** How many suggested apps search opens with: one row. */
+private const val SUGGESTED_APPS = 4
+
+/**
+ * A recent search as a pill: the query, which a tap puts back in the field, and an X that drops
+ * this one from the list. Two targets in one pill, each the pill's full height.
+ */
+@Composable
+private fun RecentSearchPill(query: String, onPick: () -> Unit, onRemove: () -> Unit) {
+    val c = GlanceTheme.colors
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.clip(shape).background(c.card, shape).border(1.dp, c.border, shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            query, color = c.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clickable(onClick = onPick).widthIn(max = 220.dp).padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        )
+        Icon(
+            Icons.Filled.Close, contentDescription = "Remove $query", tint = c.textMuted,
+            modifier = Modifier.clickable(onClick = onRemove).padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 8.dp).size(16.dp),
         )
     }
 }

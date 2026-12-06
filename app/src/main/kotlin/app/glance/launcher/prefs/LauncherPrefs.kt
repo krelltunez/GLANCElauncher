@@ -216,6 +216,13 @@ class LauncherPrefs(context: Context) {
         _recentSearches.value = next
     }
 
+    fun removeRecentSearch(query: String) {
+        val next = RecentSearches.remove(_recentSearches.value, query)
+        if (next == _recentSearches.value) return
+        writeList(KEY_RECENT_SEARCHES, next)
+        _recentSearches.value = next
+    }
+
     fun clearRecentSearches() {
         writeList(KEY_RECENT_SEARCHES, emptyList())
         _recentSearches.value = emptyList()

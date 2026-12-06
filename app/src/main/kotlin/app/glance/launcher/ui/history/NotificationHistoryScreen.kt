@@ -62,8 +62,9 @@ import kotlinx.coroutines.withContext
 /**
  * Notification history: what the chosen apps' notifications said, newest first under a heading
  * per day, with a search over titles, texts and app names and a chip per app to narrow it to
- * one. A tap opens an entry in full, with its app, Copy and Delete. "Apps" turns into the list of
- * every app with a switch each: only the ones switched on are kept.
+ * one. A tap opens an entry in full, with its app, Copy and Delete. A line over the list counts
+ * what is shown and clears it (all, or the picked app's). "Apps" turns into the list of every
+ * app with a switch each: only the ones switched on are kept.
  *
  * The screen also walks through what is still missing: the switch, notification access, or a
  * first app.
@@ -111,10 +112,6 @@ fun NotificationHistoryScreen(controller: LauncherController, modifier: Modifier
                 modifier = Modifier.weight(1f),
             )
             if (enabled) {
-                if (!picking && !entries.isNullOrEmpty()) {
-                    HeaderChip("Clear") { confirmClear = true }
-                    Spacer(Modifier.width(8.dp))
-                }
                 HeaderChip(if (picking) "Done" else "Apps (${chosen.size})") {
                     picking = !picking
                     query = ""
@@ -174,6 +171,22 @@ fun NotificationHistoryScreen(controller: LauncherController, modifier: Modifier
                     items(packages, key = { it }) { pkg ->
                         FilterChip(label(pkg), byPackage[pkg], only == pkg, controller) { onlyPackage = if (only == pkg) null else pkg }
                     }
+                }
+            }
+            // How much there is, and Clear at the far end: the header has no room for it on a phone
+            // beside the title, and it is the one button here that should not sit under a thumb.
+            if (!all.isNullOrEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (shown.size == all.size) "${all.size} ${if (all.size == 1) "notification" else "notifications"}"
+                        else "${shown.size} of ${all.size}",
+                        color = c.textMuted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (only == null) "Clear all" else "Clear ${label(only)}",
+                        color = c.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable { confirmClear = true }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                    )
                 }
             }
             when {

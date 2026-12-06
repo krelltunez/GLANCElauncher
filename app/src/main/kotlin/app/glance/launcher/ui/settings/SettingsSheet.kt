@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import app.glance.launcher.BuildConfig
 import app.glance.launcher.prefs.ThemeMode
 import app.glance.launcher.system.NotificationDotsService
+import app.glance.launcher.system.NotificationHistory
 import app.glance.launcher.ui.common.appStatusLine
 import app.glance.launcher.ui.LauncherController
 import app.glance.launcher.ui.theme.GlanceTheme
@@ -59,6 +60,8 @@ fun SettingsSheet(controller: LauncherController, modifier: Modifier = Modifier)
     val solidWallpaper by prefs.solidWallpaper.collectAsState()
     val notificationDots by prefs.notificationDots.collectAsState()
     val dotsConnected by NotificationDotsService.connected.collectAsState()
+    val notificationHistory by prefs.notificationHistory.collectAsState()
+    val historyApps by prefs.notificationHistoryApps.collectAsState()
     val themedIcons by prefs.themedIcons.collectAsState()
     val doubleTapToLock by prefs.doubleTapToLock.collectAsState()
     val lockServiceOn by LockScreenService.connected.collectAsState()
@@ -224,12 +227,33 @@ fun SettingsSheet(controller: LauncherController, modifier: Modifier = Modifier)
                 if (notificationDots) "A dot on the icons of apps with notifications, in the drawer, the taskbar and the pinned row" else "Off",
                 notificationDots,
             ) { prefs.setNotificationDots(it) }
-            if (notificationDots) {
+            ToggleRow(
+                "Notification history",
+                if (notificationHistory) "Keeps what notifications from the apps you choose say, on this device, for ${NotificationHistory.RETENTION_DAYS} days"
+                else "Off: nothing a notification says is kept",
+                notificationHistory,
+            ) { prefs.setNotificationHistory(it) }
+            if (notificationHistory) {
+                Text(
+                    "Open notification history · ${historyApps.size} ${if (historyApps.size == 1) "app" else "apps"} chosen",
+                    color = c.accent, fontSize = 12.sp,
+                    modifier = Modifier
+                        .clickable { controller.settingsOpen = false; controller.notificationHistoryOpen = true }
+                        .padding(vertical = 4.dp),
+                )
+            }
+            // One access serves both, so one line says where it stands.
+            if (notificationDots || notificationHistory) {
                 // The listener connecting is what flips this, so returning from Settings shows it.
                 val access = dotsConnected || NotificationDotsService.hasAccess(context)
                 Text(
-                    if (access) "Notification access is on. The launcher reads only which apps have notifications, never what they say"
-                    else "Allow notification access to show dots",
+                    when {
+                        !access && notificationHistory && notificationDots -> "Allow notification access to show dots and keep history"
+                        !access && notificationHistory -> "Allow notification access to keep history"
+                        !access -> "Allow notification access to show dots"
+                        notificationHistory -> "Notification access is on. The launcher keeps what the chosen apps' notifications say; of every other app it reads only that it has notifications"
+                        else -> "Notification access is on. The launcher reads only which apps have notifications, never what they say"
+                    },
                     color = if (access) c.textSecondary else c.accent, fontSize = 12.sp,
                     modifier = Modifier
                         .clickable { NotificationDotsService.openAccessSettings(context) }
@@ -335,7 +359,7 @@ fun SettingsSheet(controller: LauncherController, modifier: Modifier = Modifier)
  * the allow after a first refused attempt, hence "try" first. A Play install is exempt.
  */
 @Composable
-private fun RestrictedSettingsHint() {
+internal fun RestrictedSettingsHint() {
     val c = GlanceTheme.colors
     val context = LocalContext.current
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return

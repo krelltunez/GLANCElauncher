@@ -107,7 +107,7 @@ printed.
 
 These are JVM unit tests: the Day Dial's geometry and gestures (ported from dayGLANCE's
 `dayDial.test.js`), quick capture, search ranking, the snapshot parser, the outbox and the
-repository against a scripted client, settings backup, and the rest of the pure pieces. The
+repository against a scripted client, settings backup, notification history's rules, and the rest of the pure pieces. The
 `Android` workflow in `.github/workflows/android.yml` runs them and builds the debug APK on
 every pull request and on `main`.
 
@@ -208,9 +208,10 @@ deliberate property of the in-app dial.
 - `ui/search/SearchEngine.kt` + `quickadd/QuickAddParser.kt`: search over apps, shortcuts,
   Settings pages, contacts and GLANCE data, quick capture with dayGLANCE's natural-language
   grammar, `lg ` prefix or chip for lastGLANCE.
+- `ui/history/`: the notification history screen and its app list.
 - `ui/settings/`, `ui/diagnostics/`: Settings, and the diagnostics panel (long-press either
   app's icon in Home's header).
-- `system/`: the Android pieces: the notification-dot listener, the lock-screen accessibility
+- `system/`: the Android pieces: the notification listener (dots and history) and the history's store, the lock-screen accessibility
   service, the notification shade, on-device voice recognition and contacts for search.
 - `intents/GlanceIntents.kt`: `dayglance://` and `lastglance://` deep links and the voice
   intent.

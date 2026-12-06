@@ -31,6 +31,8 @@ sealed class SearchResult {
     data class Calculation(val expression: String, val result: String) : SearchResult()
     /** A page of the system Settings app ("bluetooth"). */
     data class Setting(val page: SettingsPage) : SearchResult()
+    /** The launcher's own notification history screen, while history is on. */
+    data object NotificationHistory : SearchResult()
     /** A phone contact, when the user turned contacts on for search. */
     data class Contact(val contact: ContactHit) : SearchResult()
     /** The last row of every search: the query in the default web search. */
@@ -68,6 +70,8 @@ object SearchEngine {
         val shortcuts: List<AppShortcut> = emptyList(),
         /** Empty unless the user turned contacts on and granted the permission. */
         val contacts: List<ContactHit> = emptyList(),
+        /** Notification history is on, so search can open it. */
+        val notificationHistory: Boolean = false,
     )
 
     /** At most this many contact rows. */
@@ -187,6 +191,7 @@ object SearchEngine {
             .sortedWith(compareBy({ rank(it.label.lowercase(), lq) }, { it.label.lowercase() }))
         out += appMatches.take(6).map { SearchResult.App(it) }
         out += shortcutMatches(input.shortcuts, visibleApps, lq).map { SearchResult.Shortcut(it) }
+        if (input.notificationHistory && matchesHistory(lq)) out += SearchResult.NotificationHistory
         out += SettingsPages.matches(lq).map { SearchResult.Setting(it) }
 
         if (target == CaptureTarget.DAYGLANCE || out.size < 4) {
@@ -255,6 +260,17 @@ object SearchEngine {
             .sortedWith(compareBy({ rank(it.name.lowercase(), lq) }, { it.name.lowercase() }))
             .take(MAX_CONTACTS)
     }
+
+    /**
+     * "noti", "history", "notification log": each word of the query starts a word the screen goes
+     * by. One letter matches nothing, as with Settings pages.
+     */
+    fun matchesHistory(lq: String): Boolean {
+        val tokens = words(lq)
+        return lq.trim().length >= 2 && tokens.isNotEmpty() && tokens.all { t -> HISTORY_WORDS.any { it.startsWith(t) } }
+    }
+
+    private val HISTORY_WORDS = listOf("notification", "notifications", "history", "log")
 
     private fun words(text: String): List<String> = text.split(' ', '-', '_', '.', ',', ':', '/').filter { it.isNotEmpty() }
 

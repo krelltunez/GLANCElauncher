@@ -12,21 +12,34 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import app.glance.launcher.LauncherApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Notification dots: the system binds this listener once the user grants notification access
- * (Settings → Notification dots), and it publishes which apps have something to read
- * ([NotificationDots]). It only reads which app posted what kind of notification; nothing of a
- * notification's content is kept or leaves the device. Without access, or with the switch off,
- * no app has a dot.
+ * The launcher's notification listener, bound by the system once the user grants notification
+ * access (from Settings → Notification dots or Notification history).
+ *
+ * Notification dots: it publishes which apps have something to read ([NotificationDots]), from
+ * which app posted what kind of notification alone. Without access, or with the switch off, no
+ * app has a dot.
+ *
+ * Notification history, off unless the user turns it on: the title and text of notifications
+ * from the apps they chose are kept on the device ([NotificationHistory],
+ * [NotificationHistoryStore]). Of every other app, and of every app while it is off, no content
+ * is read. Nothing leaves the device either way.
+ *
+ * The class keeps the name it had when it only drew dots: the name is what the user's grant of
+ * notification access is recorded against, and a rename would silently take the access away.
  */
 class NotificationDotsService : NotificationListenerService() {
+    private val graph get() = (application as LauncherApp).graph
+
     override fun onListenerConnected() {
         _connected.value = true
         publish()
+        syncHistory()
     }
 
     override fun onListenerDisconnected() {
@@ -34,8 +47,16 @@ class NotificationDotsService : NotificationListenerService() {
         _dots.value = emptySet()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) = publish()
-    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) = publish()
+    override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
+        publish()
+        if (sbn != null) keep(sbn, active = null)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
+        publish()
+        if (sbn != null && graph.prefs.notificationHistory.value) graph.notificationHistory.dismissed(sbn.key)
+    }
+
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = publish()
 
     /** Rebuilt from the active list each time: a missed or out-of-order event can never leave a dot stuck. */
@@ -67,6 +88,57 @@ class NotificationDotsService : NotificationListenerService() {
         }
         _dots.value = NotificationDots.packages(posted, packageName)
     }
+
+    // region history
+
+    /**
+     * On (re)connecting: whatever is showing now is kept, if it is not already, so notifications
+     * that arrived while the listener was not bound are in the history as long as they are still
+     * up; and what was dismissed meanwhile is marked so.
+     */
+    private fun syncHistory() {
+        if (!graph.prefs.notificationHistory.value) return
+        val active = try { activeNotifications } catch (e: RuntimeException) { null } ?: return
+        graph.notificationHistory.sync(active.mapTo(HashSet()) { it.key })
+        for (sbn in active) keep(sbn, active)
+    }
+
+    /**
+     * Keeps [sbn] in the history when [NotificationHistory.keeps] says so. The switch and the
+     * app are checked before anything of the notification's content is read. [active] is the
+     * active list when the caller already has it.
+     */
+    private fun keep(sbn: StatusBarNotification, active: Array<StatusBarNotification>?) {
+        val prefs = graph.prefs
+        if (!prefs.notificationHistory.value || sbn.packageName !in prefs.notificationHistoryApps.value) return
+        val n = sbn.notification ?: return
+        val extras = n.extras
+        val summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+        val candidate = HistoryCandidate(
+            key = sbn.key,
+            packageName = sbn.packageName,
+            postedAt = sbn.postTime,
+            title = NotificationHistory.clean(extras?.getCharSequence(Notification.EXTRA_TITLE) ?: extras?.getCharSequence(Notification.EXTRA_TITLE_BIG)),
+            text = NotificationHistory.body(
+                extras?.getCharSequence(Notification.EXTRA_TEXT) ?: extras?.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n"),
+                extras?.getCharSequence(Notification.EXTRA_BIG_TEXT),
+            ),
+            ongoing = sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
+            groupSummary = summary,
+            groupHasChildren = summary && hasChildren(sbn, active),
+        )
+        if (NotificationHistory.keeps(candidate, enabled = true, apps = prefs.notificationHistoryApps.value, ownPackage = packageName)) {
+            graph.notificationHistory.record(candidate)
+        }
+    }
+
+    /** Whether the group [summary] stands for has another notification showing. */
+    private fun hasChildren(summary: StatusBarNotification, active: Array<StatusBarNotification>?): Boolean {
+        val all = active ?: try { activeNotifications } catch (e: RuntimeException) { null } ?: return false
+        return all.any { it.key != summary.key && it.groupKey == summary.groupKey && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+    }
+
+    // endregion
 
     companion object {
         private const val TAG = "NotificationDots"

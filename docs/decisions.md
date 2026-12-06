@@ -918,3 +918,40 @@ entries by number, so the numbers never change. Files and pull requests named "i
     on, so the pill reads in the order the pages sit.
 
     thingGLANCE's page is unchanged.
+
+83. **Notification history.** Optional, off by default, for reading a notification again after
+    it is gone. The listener that draws the dots (D50) also keeps the title and text of
+    notifications, but only with Settings → Notification history on and only from the apps the
+    user switched on in the history's app list; the switch and the app are checked before any
+    content is read, so D50's promise holds for every other app and for everyone who leaves
+    this off. No new permission: it is the same notification access.
+
+    What is kept is pure and tested (`NotificationHistory`). Ongoing notifications (a player,
+    a download's progress) are states, not messages, and are not kept; a group's summary is
+    left to its children and kept only when it stands alone; an empty one is nothing to read.
+    Channels that hide their badge are kept all the same: a silent notification is as worth
+    finding again as a loud one. Apps post the same notification again unchanged all the time
+    (a messenger re-posts every conversation when one gets a message), so an entry is not
+    repeated while the notification it came from is still up with the same words; after a
+    dismissal the same words are news (a daily reminder). The store tracks which entries are
+    still showing for that, and on (re)connecting it reads the active list: what is still up
+    is kept if it was missed, and what went meanwhile is marked gone.
+
+    Storage is one SQLite table (`NotificationHistoryStore`), written on one background
+    thread. It lives in the no-backup directory: `allowBackup` is on for the settings, and
+    notification text has no business in a cloud backup or a device transfer. The settings
+    file (D63) carries the switch and the chosen apps, never the history. Entries go after
+    30 days or past 5,000, also while history is off, and Clear removes them at once (all, or
+    one app's). Search runs in memory over the lot, not in SQL: SQLite's LIKE folds case for
+    ASCII only, and every word of the query may be in the title, the text or the app's name.
+
+    The screen is an overlay like the drawer, search field at the thumbs: newest first under
+    a heading per day, a chip per app, a tap to open an entry in full with Open, Copy and
+    Delete. It opens from Settings, from the row search shows before anything is typed, and
+    from a search for its name. Home's header got no button: with three app icons it has no
+    room on a phone. The listener class keeps the name `NotificationDotsService`, since the
+    user's grant is recorded against the component name and a rename would drop it.
+
+    Not done: a choice of retention, entries per work profile (a chosen package is kept from
+    whichever profile posts it), apps without a launcher icon in the app list, and opening
+    the notification's own target, which Android withdraws with the notification.

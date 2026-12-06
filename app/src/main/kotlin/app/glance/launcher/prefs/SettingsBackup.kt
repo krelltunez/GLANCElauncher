@@ -34,6 +34,9 @@ object SettingsBackup {
         LauncherPrefs.KEY_SOLID_WALLPAPER to Field(Kind.BOOL),
         LauncherPrefs.KEY_HIDE_STATUS_BAR to Field(Kind.BOOL),
         LauncherPrefs.KEY_NOTIFICATION_DOTS to Field(Kind.BOOL),
+        // The switch and the chosen apps; the history itself stays on the device it was kept on.
+        LauncherPrefs.KEY_NOTIFICATION_HISTORY to Field(Kind.BOOL),
+        LauncherPrefs.KEY_NOTIFICATION_HISTORY_APPS to Field(Kind.SET),
         LauncherPrefs.KEY_THEMED_ICONS to Field(Kind.BOOL),
         LauncherPrefs.KEY_DOUBLE_TAP_LOCK to Field(Kind.BOOL),
         LauncherPrefs.KEY_DRAWER_LABELS to Field(Kind.BOOL),

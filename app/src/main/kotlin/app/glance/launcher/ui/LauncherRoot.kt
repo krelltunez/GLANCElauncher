@@ -34,6 +34,7 @@ import app.glance.launcher.ui.common.AppMenu
 import app.glance.launcher.ui.common.NotificationDotsProvider
 import app.glance.launcher.ui.dock.Dock
 import app.glance.launcher.ui.drawer.AppDrawer
+import app.glance.launcher.ui.history.NotificationHistoryScreen
 import app.glance.launcher.ui.home.HomeScreen
 import app.glance.launcher.ui.home.PinnedEditor
 import app.glance.launcher.ui.home.SearchOverlay
@@ -106,7 +107,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             // system played its back-to-home animation over Home itself.
             BackHandler {
                 when {
-                    controller.drawerOpen || controller.settingsOpen || controller.diagnosticsOpen || controller.searchActive || controller.pinnedEditorOpen || controller.appMenuFor != null || controller.schedFiltersOpen || controller.quickAdd != null -> controller.closeOverlays()
+                    controller.drawerOpen || controller.settingsOpen || controller.diagnosticsOpen || controller.notificationHistoryOpen || controller.searchActive || controller.pinnedEditorOpen || controller.appMenuFor != null || controller.schedFiltersOpen || controller.quickAdd != null -> controller.closeOverlays()
                     pager.currentPage != PlanningPages.HOME -> scope.launch { pager.animateScrollToPage(PlanningPages.HOME) }
                 }
             }
@@ -137,6 +138,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
                 if (controller.pinnedEditorOpen) PinnedEditor(controller, Modifier.fillMaxSize())
                 if (controller.settingsOpen) SettingsSheet(controller, Modifier.fillMaxSize())
                 if (controller.diagnosticsOpen) DiagnosticsSheet(controller, Modifier.fillMaxSize())
+                if (controller.notificationHistoryOpen) NotificationHistoryScreen(controller, Modifier.fillMaxSize())
                 if (controller.schedFiltersOpen) SchedFilterSheet(controller, Modifier.fillMaxSize())
                 controller.appMenuFor?.let { pin -> AppMenu(controller, pin, onDismiss = { controller.appMenuFor = null }) }
 

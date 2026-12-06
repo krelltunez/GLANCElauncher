@@ -11,6 +11,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SearchEngineTest {
@@ -171,6 +172,15 @@ class SearchEngineTest {
         assertEquals(SearchResult.WebSearch("bluetooth"), results.last())
         assertTrue(results.any { it is SearchResult.Setting && it.page.label == "Bluetooth" })
         assertEquals(SearchResult.WebSearch("descale kettle"), SearchEngine.search("descale kettle", CaptureTarget.LASTGLANCE, input, now).last())
+    }
+
+    @Test
+    fun `notification history is found by its name, only while it is on`() {
+        val on = input.copy(notificationHistory = true)
+        val has = { q: String, i: SearchEngine.Input -> SearchEngine.search(q, CaptureTarget.DAYGLANCE, i, now).any { it is SearchResult.NotificationHistory } }
+        for (q in listOf("noti", "notification history", "history", "Notifications", "notification log")) assertTrue(has(q, on), q)
+        for (q in listOf("n", "note", "history of rome", "spotify")) assertFalse(has(q, on), q)
+        assertFalse(has("notification history", input))
     }
 
     @Test

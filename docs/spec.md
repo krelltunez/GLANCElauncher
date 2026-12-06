@@ -59,13 +59,13 @@ the pager stays on the page it was showing when it does.
 | Phone | width < 600 dp | locked to portrait (D29) |
 
 **Overlays**, drawn over every page: the full-screen search, the app drawer, the pinned apps
-editor, Settings, the SCHED filter sheet, and a toast. Back closes the top overlay, then
+editor, Settings, notification history (D83), the SCHED filter sheet, and a toast. Back closes the top overlay, then
 returns to Home.
 
 **Settings** opens with "Set as Home app", then groups (D74): Appearance (theme: system,
 light or dark; solid wallpaper; themed icons on Android 13 and later; hide the status bar;
 24-hour clock override), Home (double-tap to lock), Taskbar (on/off, labels, recents with the
-optional usage access), Apps (notification dots, drawer labels, the hidden-app count), Search
+optional usage access), Apps (notification dots, notification history, drawer labels, the hidden-app count), Search
 (contacts in search), Backup (export and import to a file, D63) and About (diagnostics, the
 open source licences, and the version, build time and commit). Locking the dial (no move,
 resize or create) is the header's lock button, not a setting. Preferences persist in
@@ -397,7 +397,7 @@ the GLANCEvault (a server and encryption that a launcher should not depend on of
 **In v1**: Home, planning, drawer, search, mic, hide apps, the taskbar with split screen,
 light and dark themes, the phone layouts above, the real-data pass above. Added since: app
 shortcuts in search and pinned shortcuts (D47, D48), notification dots (D50), themed icons
-(D51), double-tap to lock (D52), and settings export and import (D63).
+(D51), double-tap to lock (D52), settings export and import (D63), and notification history (D83).
 
 **Not in v1**: user screens, any widget grid, a taskbar that stays on top of other apps, gesture customisation beyond the basic swipes, icon packs, work-profile
 separation, SCHED presets and pickers.

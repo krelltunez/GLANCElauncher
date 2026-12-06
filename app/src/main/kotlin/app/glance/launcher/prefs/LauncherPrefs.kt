@@ -78,6 +78,17 @@ class LauncherPrefs(context: Context) {
     /** A dot on the icons of apps with notifications. Default on; it shows nothing until access is granted. */
     val notificationDots: StateFlow<Boolean> = _notificationDots.asStateFlow()
 
+    private val _notificationHistory = MutableStateFlow(sp.getBoolean(KEY_NOTIFICATION_HISTORY, false))
+    /**
+     * Keep what the chosen apps' notifications say, on this device
+     * ([app.glance.launcher.system.NotificationHistory]). Default off: it stores content.
+     */
+    val notificationHistory: StateFlow<Boolean> = _notificationHistory.asStateFlow()
+
+    private val _notificationHistoryApps = MutableStateFlow(sp.getStringSet(KEY_NOTIFICATION_HISTORY_APPS, emptySet())!!.toSet())
+    /** The packages whose notifications the history keeps. None until the user picks some. */
+    val notificationHistoryApps: StateFlow<Set<String>> = _notificationHistoryApps.asStateFlow()
+
     private val _themedIcons = MutableStateFlow(sp.getBoolean(KEY_THEMED_ICONS, false))
     /** Apps with a monochrome icon drawn in the GLANCE palette (Android 13+). Default off, as Android's own. */
     val themedIcons: StateFlow<Boolean> = _themedIcons.asStateFlow()
@@ -230,6 +241,17 @@ class LauncherPrefs(context: Context) {
         _notificationDots.value = enabled
     }
 
+    fun setNotificationHistory(enabled: Boolean) {
+        sp.edit().putBoolean(KEY_NOTIFICATION_HISTORY, enabled).commit()
+        _notificationHistory.value = enabled
+    }
+
+    fun setNotificationHistoryApp(packageName: String, kept: Boolean) {
+        val next = if (kept) _notificationHistoryApps.value + packageName else _notificationHistoryApps.value - packageName
+        sp.edit().putStringSet(KEY_NOTIFICATION_HISTORY_APPS, next).commit()
+        _notificationHistoryApps.value = next
+    }
+
     fun setThemedIcons(enabled: Boolean) {
         sp.edit().putBoolean(KEY_THEMED_ICONS, enabled).commit()
         _themedIcons.value = enabled
@@ -303,6 +325,8 @@ class LauncherPrefs(context: Context) {
         _contactsInSearch.value = sp.getBoolean(KEY_CONTACTS_IN_SEARCH, false)
         _solidWallpaper.value = readSolidWallpaper()
         _notificationDots.value = sp.getBoolean(KEY_NOTIFICATION_DOTS, true)
+        _notificationHistory.value = sp.getBoolean(KEY_NOTIFICATION_HISTORY, false)
+        _notificationHistoryApps.value = sp.getStringSet(KEY_NOTIFICATION_HISTORY_APPS, emptySet())!!.toSet()
         _themedIcons.value = sp.getBoolean(KEY_THEMED_ICONS, false)
         _doubleTapToLock.value = sp.getBoolean(KEY_DOUBLE_TAP_LOCK, false)
     }
@@ -338,6 +362,8 @@ class LauncherPrefs(context: Context) {
         const val KEY_24H = "use_24h"
         const val KEY_SOLID_WALLPAPER = "solid_wallpaper"
         const val KEY_NOTIFICATION_DOTS = "notification_dots"
+        const val KEY_NOTIFICATION_HISTORY = "notification_history"
+        const val KEY_NOTIFICATION_HISTORY_APPS = "notification_history_apps"
         const val KEY_THEMED_ICONS = "themed_icons"
         const val KEY_SCHED_VIEW = "sched_view"
         const val KEY_DOUBLE_TAP_LOCK = "double_tap_lock"

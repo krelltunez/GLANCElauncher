@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -183,8 +184,9 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
     // Whether the query came from the mic: a spoken command leads its results ([SearchEngine.search]).
     var spoken by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
-    val searchInput = SearchEngine.Input(apps, tasks, projects, goals, chores, people, hidden, shortcuts, contacts)
-    val results = remember(query, spoken, controller.captureTarget, apps, hidden, shortcuts, contacts, tasks, projects, goals, chores, people) {
+    val historyOn by controller.graph.prefs.notificationHistory.collectAsState()
+    val searchInput = SearchEngine.Input(apps, tasks, projects, goals, chores, people, hidden, shortcuts, contacts, historyOn)
+    val results = remember(query, spoken, controller.captureTarget, apps, hidden, shortcuts, contacts, tasks, projects, goals, chores, people, historyOn) {
         SearchEngine.search(query, controller.captureTarget, searchInput, voice = spoken)
     }
 
@@ -217,6 +219,7 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
                 android.widget.Toast.makeText(context, "Copied ${result.result}", android.widget.Toast.LENGTH_SHORT).show()
             }
             is SearchResult.Setting -> SearchActions.openSettings(context, result.page)
+            is SearchResult.NotificationHistory -> controller.notificationHistoryOpen = true
             is SearchResult.Contact -> runCatching { context.startActivity(app.glance.launcher.system.ContactsSource.viewIntent(result.contact)) }
             is SearchResult.WebSearch -> SearchActions.webSearch(context, result.query)
             is SearchResult.SetTimer -> controller.toast =
@@ -348,10 +351,15 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
         }
         Spacer(Modifier.height(10.dp))
         if (query.isBlank()) {
-            SearchSuggestions(controller, apps, hidden, onQuery = { controller.searchQuery = it }, onLaunch = { entry ->
-                controller.graph.apps.launch(entry)
-                close()
-            })
+            SearchSuggestions(
+                controller, apps, hidden,
+                onQuery = { controller.searchQuery = it },
+                onLaunch = { entry ->
+                    controller.graph.apps.launch(entry)
+                    close()
+                },
+                onHistory = if (historyOn) ({ close(); controller.notificationHistoryOpen = true }) else null,
+            )
         } else if (results.isEmpty()) {
             Text("Nothing matches.", color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
         } else {
@@ -382,6 +390,8 @@ private fun SearchSuggestions(
     hidden: Set<String>,
     onQuery: (String) -> Unit,
     onLaunch: (app.glance.launcher.apps.AppEntry) -> Unit,
+    /** Opens notification history; null while it is off, and then there is no row for it. */
+    onHistory: (() -> Unit)?,
 ) {
     val c = GlanceTheme.colors
     val prefs = controller.graph.prefs
@@ -425,6 +435,17 @@ private fun SearchSuggestions(
                     Spacer(Modifier.width(12.dp))
                     Text(q, color = c.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (onHistory != null) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onHistory).padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Notifications, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Notification history", color = c.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -515,6 +536,7 @@ private fun ResultRow(result: SearchResult, controller: LauncherController, onCl
             is SearchResult.LogInteraction -> { Glyph(GlanceIcons.Users, Color(0xFF22C55E)); RowText("Log contact: ${result.person.name}", "lastGLANCE People") }
             is SearchResult.Calculation -> { Glyph(GlanceIcons.Plus, c.accent); RowText("= ${result.result}", "${result.expression} · tap to copy") }
             is SearchResult.Setting -> { Glyph(GlanceIcons.Sliders, c.textSecondary); RowText(result.page.label, "Settings") }
+            is SearchResult.NotificationHistory -> { Glyph(Icons.Filled.Notifications, c.accent); RowText("Notification history", "GLANCElauncher") }
             is SearchResult.Contact -> { Glyph(GlanceIcons.Users, c.textSecondary); RowText(result.contact.name, "Contact") }
             is SearchResult.WebSearch -> { Glyph(Icons.Filled.Search, c.textSecondary); RowText("Search the web for \"${result.query}\"", "Web") }
             is SearchResult.SetTimer -> { Glyph(GlanceIcons.Timer, c.accent); RowText("Timer: ${durationLabel(result.seconds)}", result.label ?: "Clock") }

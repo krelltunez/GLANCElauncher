@@ -52,6 +52,8 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
     var settingsOpen by mutableStateOf(false)
     /** The freshness diagnostics panel (long-press the header status). */
     var diagnosticsOpen by mutableStateOf(false)
+    /** The notification history screen ([app.glance.launcher.ui.history.NotificationHistoryScreen]). */
+    var notificationHistoryOpen by mutableStateOf(false)
     /** The pinned-apps editor (reorder, remove, add) is open. */
     var pinnedEditorOpen by mutableStateOf(false)
     /** The long-press menu of a pinned app or shortcut on Home ([app.glance.launcher.ui.common.AppMenu]). */
@@ -128,6 +130,7 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
         drawerPickMode = null
         settingsOpen = false
         diagnosticsOpen = false
+        notificationHistoryOpen = false
         pinnedEditorOpen = false
         appMenuFor = null
         schedFiltersOpen = false

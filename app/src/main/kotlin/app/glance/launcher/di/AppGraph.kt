@@ -9,6 +9,7 @@ import app.glance.launcher.data.provider.AndroidGlanceClient
 import app.glance.launcher.data.provider.FileSnapshotCache
 import app.glance.launcher.data.provider.PrefsOutboxStore
 import app.glance.launcher.prefs.LauncherPrefs
+import app.glance.launcher.system.NotificationHistoryStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,11 +40,15 @@ class AppGraph(context: Context) {
     ).also { it.start() }
     val repository: GlanceRepository = providerRepository
     val apps: AppsRepository = AppsRepository(context, prefs)
+    /** Opens its file on first use, so an install that never turns history on never has one. */
+    val notificationHistory: NotificationHistoryStore = NotificationHistoryStore(context)
 
     init {
         // A shortcut unpinned from Home is released to its app as well (Pins.pinChanges).
         scope.launch { prefs.homePins.collect { apps.syncPinnedShortcuts(it) } }
         // The screenshot demo starts from a demo built around today, whenever it is turned on.
+        // What history kept ages out on its own, also with the listener not running or history off.
+        notificationHistory.prune()
         scope.launch { prefs.demoData.drop(1).collect { on -> if (on) demo.reseed() } }
     }
 }

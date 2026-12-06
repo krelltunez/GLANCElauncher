@@ -60,6 +60,10 @@ portrait.
 - **Small things a home screen should do.** Notification dots, themed icons (Android 13 and
   later), double-tap to lock, pull down for the notification shade, "Add to Home screen" from
   other apps, and light and dark themes that follow dayGLANCE's palette.
+- **Notification history.** Optional and off by default. The launcher keeps what notifications
+  from the apps you choose said, for 30 days, so you can read one again after it is gone:
+  searchable, with a chip per app, opened from search ("noti") or Settings. It is kept on the
+  device only and left out of backups.
 - **Settings backup.** Export the launcher's settings to a file and import them on another device
   or after a reinstall.
 - **Diagnostics.** Long-press either app's icon in Home's header to see how fresh its data is and
@@ -96,7 +100,7 @@ works without any of them.
 |---|---|
 | `QUERY_ALL_PACKAGES` | Lists your installed apps so it can show, search, pin and launch them. Required for a home screen. |
 | `PACKAGE_USAGE_STATS` (optional) | Usage access, granted in Android's settings from the link under Settings → Taskbar. Lets the taskbar's recent apps include apps you opened elsewhere, such as from a notification. It reads only which apps were used in the last two days. Without it, recents come from the launcher's own launch history. |
-| Notification listener (optional) | Notification access, granted from the link under Settings → Notification dots. Used only to draw the dots: it reads which app posted a notification and whether it has text to show, never what it says, and keeps nothing. |
+| Notification listener (optional) | Notification access, granted from the link under Settings → Notification dots. For the dots it reads which app posted a notification and whether it has text to show, never what it says, and keeps nothing. Only if you also turn on Settings → Notification history does it keep the title and text of notifications, and then only from the apps you choose: on the device, for 30 days, outside Android's backup. |
 | `READ_CONTACTS` (optional) | Settings → Contacts in search. Lets search find your contacts by name. It reads names, plus a number when you call or text someone from search. |
 | `RECORD_AUDIO` (optional) | Voice search from the mic in the search bar, asked for on the first tap. Speech is recognised on the device, or by Android's recognizer asked to stay offline. |
 | Accessibility service (optional) | Settings → Double-tap to lock. The service performs one action, locking the screen, so fingerprint and face unlock keep working. It receives no events and cannot read the screen. |
@@ -123,6 +127,11 @@ Privacy policy: https://glance-apps.com/glancelauncher/privacy
   runs (standby buckets, Doze). The diagnostics panel shows when each app last confirmed its data.
   Background refresh has not yet been measured after a reboot, in the rare standby bucket, under
   forced Doze, or when you open the app during a refresh.
+- **Notification history starts when you turn it on.** Android gives a launcher no way to read
+  notifications from before that, or ones that came and went while the listener was not running.
+  From Android 15, one-time codes and similar sensitive notifications reach it with their text
+  hidden. Opening an entry opens its app, not the exact message. Apps without a launcher icon
+  cannot be chosen.
 - **Dial gestures:** blocks resize from their end edge only and cannot be dragged across midnight
   into another day, and routines cannot be dragged.
 - **The dial leaves out** dayGLANCE's habit complication and its keyboard navigation (the ring

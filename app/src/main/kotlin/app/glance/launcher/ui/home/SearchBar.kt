@@ -71,6 +71,7 @@ import app.glance.launcher.ui.search.CaptureTarget
 import app.glance.launcher.ui.search.SearchActions
 import app.glance.launcher.ui.search.SearchEngine
 import app.glance.launcher.ui.search.SearchResult
+import app.glance.launcher.ui.search.SuggestedApps
 import app.glance.launcher.ui.theme.GlanceTheme
 import app.glance.launcher.ui.theme.hexColor
 import java.time.Instant
@@ -387,7 +388,7 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
 
 /**
  * What search shows before anything is typed: one row of the apps used most from the launcher
- * (frecency, [app.glance.launcher.prefs.LaunchHistory]), notification history while it is on,
+ * (frecency, [app.glance.launcher.prefs.LaunchHistory]; as many as [SuggestedApps.count] says), notification history while it is on,
  * and the recent queries that led somewhere as pills, a tap on one putting it back in the field
  * and its X dropping it.
  */
@@ -407,13 +408,15 @@ private fun SearchSuggestions(
     val history by prefs.launchHistory.collectAsState()
     val recentSearches by prefs.recentSearches.collectAsState()
     val byKey = remember(apps) { apps.associateBy { it.key } }
-    val suggested = remember(history, byKey, hidden) {
-        history.frequent(SUGGESTED_APPS, System.currentTimeMillis()) { it in byKey && it !in hidden }.mapNotNull { byKey[it] }
+    // One row: four on a phone and a tablet in portrait, eight across a tablet in landscape.
+    val slots = SuggestedApps.count(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
+    val suggested = remember(history, byKey, hidden, slots) {
+        history.frequent(slots, System.currentTimeMillis()) { it in byKey && it !in hidden }.mapNotNull { byKey[it] }
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         if (suggested.isNotEmpty()) {
             SectionLabel("Suggested apps")
-            // One row, four across as the drawer: the screen is for typing, and the drawer has the rest.
+            // One row only: the screen is for typing, and the drawer has the rest.
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 for (entry in suggested) {
                     Column(
@@ -424,7 +427,7 @@ private fun SearchSuggestions(
                         Text(entry.label, color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
                     }
                 }
-                repeat(SUGGESTED_APPS - suggested.size) { Spacer(Modifier.weight(1f)) }
+                repeat(slots - suggested.size) { Spacer(Modifier.weight(1f)) }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -458,9 +461,6 @@ private fun SearchSuggestions(
         )
     }
 }
-
-/** How many suggested apps search opens with: one row. */
-private const val SUGGESTED_APPS = 4
 
 /**
  * A recent search as a pill: the query, which a tap puts back in the field, and an X that drops

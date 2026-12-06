@@ -47,4 +47,12 @@ class LaunchHistoryTest {
         for (q in listOf("dentist", "Groceries", "a", "  ", "DENTIST", "mail", "x1", "x2", "x3", "x4")) l = RecentSearches.add(l, q)
         assertEquals(listOf("x4", "x3", "x2", "x1", "mail", "DENTIST"), l)
     }
+
+    @Test
+    fun `one recent search is removed, whatever its case, and the rest keep their order`() {
+        val l = listOf("x4", "mail", "DENTIST")
+        assertEquals(listOf("x4", "DENTIST"), RecentSearches.remove(l, "Mail"))
+        assertEquals(l, RecentSearches.remove(l, "groceries"))
+        assertEquals(emptyList<String>(), RecentSearches.remove(listOf("mail"), "mail"))
+    }
 }

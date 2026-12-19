@@ -69,7 +69,7 @@ fi
 cd "$SCRIPT_DIR"
 GRADLE_TASKS=()
 $CLEAN && GRADLE_TASKS+=(clean)
-$RUN_TESTS && GRADLE_TASKS+=(:daydial:test :app:test)
+$RUN_TESTS && GRADLE_TASKS+=(:daydial:test :lifedial:test :app:test)
 if $RELEASE; then
   GRADLE_TASKS+=(:app:assembleRelease)
   APK="$SCRIPT_DIR/app/build/outputs/apk/release/app-release.apk"

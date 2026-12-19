@@ -4,15 +4,32 @@ import app.glance.launcher.apps.AppEntry
 import app.glance.launcher.apps.AppShortcut
 import app.glance.launcher.data.Chore
 import app.glance.launcher.data.Goal
+import app.glance.launcher.data.MilestoneDraft
 import app.glance.launcher.data.Person
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskDraft
+import app.glance.launcher.quickadd.MilestoneParser
 import app.glance.launcher.quickadd.QuickAddParser
 import java.time.LocalDateTime
 
-/** Which app quick capture writes to. The `lg ` prefix (or the chip) switches to lastGLANCE. */
-enum class CaptureTarget { DAYGLANCE, LASTGLANCE }
+/**
+ * Which app quick capture writes to: a dayGLANCE task, a lastGLANCE chore or a lifeGLANCE
+ * milestone. The chip steps through them; the `lg ` prefix switches to lastGLANCE.
+ */
+enum class CaptureTarget {
+    DAYGLANCE, LASTGLANCE, LIFEGLANCE;
+
+    /** The next target for the chip: lifeGLANCE only while it is there to take one (D88). */
+    fun next(lifeGlance: Boolean): CaptureTarget = when (this) {
+        DAYGLANCE -> LASTGLANCE
+        LASTGLANCE -> if (lifeGlance) LIFEGLANCE else DAYGLANCE
+        LIFEGLANCE -> DAYGLANCE
+    }
+
+    /** This target, or dayGLANCE when it is lifeGLANCE and that has gone since it was chosen. */
+    fun orDefault(lifeGlance: Boolean): CaptureTarget = if (this == LIFEGLANCE && !lifeGlance) DAYGLANCE else this
+}
 
 sealed class SearchResult {
     data class App(val entry: AppEntry) : SearchResult()
@@ -24,6 +41,8 @@ sealed class SearchResult {
     data class ChoreHit(val chore: Chore) : SearchResult()
     data class PersonHit(val person: Person) : SearchResult()
     data class CreateTask(val draft: TaskDraft, val chips: List<String>) : SearchResult()
+    /** [detail] is the date as it was read and how far off it is. */
+    data class CreateMilestone(val draft: MilestoneDraft, val detail: String) : SearchResult()
     data class LogDone(val chore: Chore) : SearchResult()
     data class AddChore(val name: String) : SearchResult()
     data class LogInteraction(val person: Person) : SearchResult()
@@ -114,13 +133,29 @@ object SearchEngine {
     }
 
     /**
+     * What [query] asks for, if it is a command. "Add…" with the lifeGLANCE chip adds a milestone,
+     * read from the words as they were heard, since [VoiceCommands] drops the capitals a name has;
+     * "add task…" and "remind me to…" say what they want and stay tasks.
+     */
+    private fun commandIn(query: String, target: CaptureTarget, input: Input, now: LocalDateTime): Command? {
+        if (target == CaptureTarget.LIFEGLANCE) {
+            ADD_MILESTONE.matchEntire(query.trim())?.let { return Command(milestone(it.groupValues[1], now), autoRun = true) }
+        }
+        return VoiceCommands.parse(query, now.toLocalTime())?.let { command(it, input, now) }
+    }
+
+    private val ADD_MILESTONE = Regex("(?:please )?(?:add|create)(?: an?)?(?: new)?(?: milestone)?[:,]? (?!(?:an? )?(?:new )?task\\b)(.+)", RegexOption.IGNORE_CASE)
+
+    private fun milestone(text: String, now: LocalDateTime): SearchResult.CreateMilestone =
+        MilestoneParser.parse(text, now.toLocalDate()).let { SearchResult.CreateMilestone(it.draft, MilestoneParser.describe(it, now.toLocalDate())) }
+
+    /**
      * What a finished voice request runs without a tap, or null when the transcript should stay in
      * the field as an ordinary search (no command, or one in doubt).
      */
     fun autoRun(rawQuery: String, toggle: CaptureTarget, input: Input, now: LocalDateTime = LocalDateTime.now()): SearchResult? {
-        val (_, query) = targetFor(rawQuery, toggle)
-        val cmd = VoiceCommands.parse(query, now.toLocalTime()) ?: return null
-        return command(cmd, input, now)?.takeIf { it.autoRun }?.row
+        val (target, query) = targetFor(rawQuery, toggle)
+        return commandIn(query, target, input, now)?.takeIf { it.autoRun }?.row
     }
 
     /** Visible apps for a spoken name: an exact name alone; otherwise every app whose name holds it, best first. */
@@ -159,10 +194,9 @@ object SearchEngine {
         if (q.isEmpty()) return emptyList()
         val lq = q.lowercase()
         val out = ArrayList<SearchResult>()
-        val cmd = VoiceCommands.parse(q, now.toLocalTime())
-        val commandRow = cmd?.let { command(it, input, now) }?.row
+        val commandRow = commandIn(q, target, input, now)?.row
             // Typed, these add nothing: the capture row is the task and the web search row ends every list.
-            ?.takeUnless { !voice && (it is SearchResult.CreateTask || it is SearchResult.WebSearch) }
+            ?.takeUnless { !voice && (it is SearchResult.CreateTask || it is SearchResult.CreateMilestone || it is SearchResult.WebSearch) }
 
         if (voice && commandRow != null) out += commandRow
 
@@ -181,6 +215,7 @@ object SearchEngine {
                 if (exact != null) out += SearchResult.LogDone(exact)
                 else out += SearchResult.AddChore(q.replaceFirstChar { it.titlecase() })
             }
+            CaptureTarget.LIFEGLANCE -> if (!(voice && commandRow is SearchResult.CreateMilestone)) out += milestone(q, now)
         }
 
         if (!voice && commandRow != null) out += commandRow

@@ -98,14 +98,20 @@ fun DiagnosticsSheet(controller: LauncherController, modifier: Modifier = Modifi
                     scope.launch { repo.requestRefresh(GlanceApp.THINGGLANCE) }
                 }
             }
+            if (availability.lifeGlanceInstalled) {
+                Spacer(Modifier.height(14.dp))
+                // It answers no refresh: its snapshot is as of its last run.
+                AppSection("lifeGLANCE", availability.lifeGlanceFreshness, null, now, onRefresh = null)
+            }
             Spacer(Modifier.height(12.dp))
             Text("Close", color = c.accent, fontSize = 13.sp, modifier = Modifier.clickable { controller.diagnosticsOpen = false }.padding(vertical = 6.dp))
         }
     }
 }
 
+/** One app's stamps. A null [onRefresh] is an app that answers no refresh: no button and no log. */
 @Composable
-private fun AppSection(name: String, f: Freshness, request: RefreshRequest?, now: Instant, onRefresh: () -> Unit) {
+private fun AppSection(name: String, f: Freshness, request: RefreshRequest?, now: Instant, onRefresh: (() -> Unit)?) {
     val c = GlanceTheme.colors
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -113,13 +119,14 @@ private fun AppSection(name: String, f: Freshness, request: RefreshRequest?, now
         Text(
             when {
                 f.source == DataSource.DEMO && !f.installed -> "not installed · demo"
+                f.source == DataSource.DEMO && onRefresh == null -> "installed · nothing shared yet"
                 f.source == DataSource.DEMO -> "installed · demo (provider not readable)"
                 else -> "live"
             },
             color = if (f.source == DataSource.LIVE) c.accent else c.warning, fontSize = 12.sp,
         )
         Spacer(Modifier.weight(1f))
-        if (f.source == DataSource.LIVE) {
+        if (f.source == DataSource.LIVE && onRefresh != null) {
             Text(
                 "Refresh now", color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.border(1.dp, c.border, RoundedCornerShape(8.dp)).clickable(onClick = onRefresh).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -133,6 +140,7 @@ private fun AppSection(name: String, f: Freshness, request: RefreshRequest?, now
     StatRow("Renderer at last read", when (f.rendererAlive) { true -> "alive"; false -> "not running"; null -> "unknown (older app build)" })
     f.headlessRunning?.let { StatRow("Headless refresh", if (it) "running now" else "not running") }
     request?.let { StatRow("Last request sent", "${formatAgo(Duration.between(it.sentAt, now))} · ${it.clientId.take(8)}") }
+    if (onRefresh == null) return
     Spacer(Modifier.height(6.dp))
     Text("Refresh log", color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     if (f.refreshLog.isEmpty()) {

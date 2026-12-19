@@ -40,6 +40,12 @@ interface GlanceRepository {
      * signature. Unlike the other two it has no demo to fall back on (D81).
      */
     val thingGlance: StateFlow<ThingGlanceData?>
+    /**
+     * The user's own life from lifeGLANCE, or null when there is no page to show: the app is not
+     * installed, is older than its launcher integration, has not been opened since it was updated
+     * to it, or does not trust this build's signature. No demo stands in for it either (D88).
+     */
+    val lifeGlance: StateFlow<LifeGlanceData?>
 
     /** Which apps back this repository, so the UI can prompt to install what is missing. */
     val availability: StateFlow<Availability>
@@ -65,6 +71,10 @@ interface GlanceRepository {
     suspend fun restoreThingDate(event: ThingEvent)
     /** Hands the date to dayGLANCE as a task; it stays in view, marked as sent. */
     suspend fun sendThingDate(event: ThingEvent)
+
+    // lifeGLANCE writes
+    /** Creates a milestone. lifeGLANCE takes it in when it is next opened; here it shows at once. */
+    suspend fun createMilestone(draft: MilestoneDraft): Milestone
 
     /** The date turned over while the launcher was up: what depends on today (a chore's season) is worked out again. */
     fun dayChanged() {}
@@ -128,6 +138,10 @@ data class Availability(
     val thingGlanceInstalled: Boolean = false,
     val thingGlance: DataSource = DataSource.DEMO,
     val thingGlanceFreshness: Freshness = Freshness(thingGlance, thingGlanceInstalled),
+    /** lifeGLANCE is optional in the same way. */
+    val lifeGlanceInstalled: Boolean = false,
+    val lifeGlance: DataSource = DataSource.DEMO,
+    val lifeGlanceFreshness: Freshness = Freshness(lifeGlance, lifeGlanceInstalled),
     /** The screenshot demo is on (debug builds): both apps show demo data, and the header says nothing about it. */
     val demoForced: Boolean = false,
 ) {
@@ -136,5 +150,9 @@ data class Availability(
         GlanceApp.DAYGLANCE -> dayGlanceFreshness
         GlanceApp.LASTGLANCE -> lastGlanceFreshness
         GlanceApp.THINGGLANCE -> thingGlanceFreshness
+        GlanceApp.LIFEGLANCE -> lifeGlanceFreshness
     }
+
+    /** lifeGLANCE has something to show: its page and its search chip exist only then, or under the screenshot demo. */
+    val lifeGlanceShown: Boolean get() = lifeGlance == DataSource.LIVE || demoForced
 }

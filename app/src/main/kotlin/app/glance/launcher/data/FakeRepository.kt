@@ -35,6 +35,7 @@ class FakeRepository(
     private val _people = MutableStateFlow(seed.people)
     private val _choreActivity = MutableStateFlow(seed.choreActivity)
     private val _thingGlance = MutableStateFlow<ThingGlanceData?>(seed.thingGlance)
+    private val _lifeGlance = MutableStateFlow<LifeGlanceData?>(seed.lifeGlance)
     private val _availability = MutableStateFlow(Availability(dayGlanceInstalled = true, lastGlanceInstalled = true))
 
     override val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
@@ -51,6 +52,7 @@ class FakeRepository(
     override val people: StateFlow<List<Person>> = _people.asStateFlow()
     override val choreActivity: StateFlow<Map<LocalDate, Int>> = _choreActivity.asStateFlow()
     override val thingGlance: StateFlow<ThingGlanceData?> = _thingGlance.asStateFlow()
+    override val lifeGlance: StateFlow<LifeGlanceData?> = _lifeGlance.asStateFlow()
     override val availability: StateFlow<Availability> = _availability.asStateFlow()
 
     /**
@@ -71,11 +73,18 @@ class FakeRepository(
         _people.value = seed.people
         _choreActivity.value = seed.choreActivity
         _thingGlance.value = seed.thingGlance
+        _lifeGlance.value = seed.lifeGlance
     }
 
     override suspend fun decideThingDate(event: ThingEvent) = _thingGlance.update { it?.let { d -> ThingGlance.decided(d, event.key) } }
     override suspend fun restoreThingDate(event: ThingEvent) = _thingGlance.update { it?.let { d -> ThingGlance.restored(d, event) } }
     override suspend fun sendThingDate(event: ThingEvent) = _thingGlance.update { it?.let { d -> ThingGlance.sent(d, event.key) } }
+
+    override suspend fun createMilestone(draft: MilestoneDraft): Milestone {
+        val milestone = LifeGlance.created(UUID.randomUUID().toString(), draft, _lifeGlance.value?.categories ?: emptyList())
+        _lifeGlance.update { it?.copy(milestones = it.milestones + milestone) }
+        return milestone
+    }
 
     override suspend fun moveTask(taskId: String, date: LocalDate, startMin: Int) {
         _tasks.update { list ->
@@ -392,6 +401,53 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
             }
             if (count > 0) put(day, count)
         }
+    }
+
+    /**
+     * A life for the screenshot demo: fifty-two years old, a few chapters running at once, and
+     * something on this day, ahead and just behind, whatever today is.
+     */
+    val lifeGlance: LifeGlanceData = run {
+        val colors = mapOf("personal" to "#C8A96E", "family" to "#E85D75", "career" to "#4299E1", "travel" to "#38B2AC", "education" to "#9370DB", "health" to "#68D391")
+        fun one(title: String, date: LocalDate, category: String, precision: Precision = Precision.DAY) = Milestone(
+            id("life"), title, if (precision == Precision.MONTH) date.withDayOfMonth(15) else if (precision == Precision.YEAR) date.withDayOfYear(1) else date,
+            precision, category, colors.getValue(category),
+        )
+        fun yearly(title: String, first: LocalDate, category: String): List<Milestone> {
+            val series = id("series")
+            return (first.year..today.year + 3).map { y -> one(title, first.plusYears((y - first.year).toLong()), category).copy(annual = true, seriesId = series) }
+        }
+        val birth = today.minusYears(52).minusDays(96)
+        LifeGlanceData(
+            birthDate = birth,
+            milestones = listOf(
+                one("Born in Duluth", birth, "personal"),
+                one("First day at the lighthouse", today.minusYears(8), "career"),
+                one("Moved to the coast", today.minusYears(6).minusDays(40), "personal"),
+                one("Saw the northern lights", today.minusYears(21), "travel"),
+                one("Finished the thesis", today.minusYears(27), "education", Precision.MONTH),
+                one("Juniper came home", today.minusYears(3).minusDays(12), "family"),
+                one("First half marathon", today.minusYears(2).minusDays(150), "health"),
+                one("Walked the coast path", today.minusDays(201), "travel", Precision.MONTH),
+                one("Kitchen finished", today.minusDays(118), "personal"),
+                one("Mara's graduation", today.minusDays(74), "family"),
+                one("Two weeks in Lisbon", today.minusDays(152), "travel"),
+                one("First cello recital", today.minusDays(19), "education"),
+                one("Concert at the Arena", today.plusDays(9), "personal"),
+                one("Cabin on the north shore", today.plusDays(64), "travel", Precision.MONTH),
+                one("Half marathon, again", today.plusDays(84), "health"),
+                one("Sabbatical", today.plusYears(2), "career", Precision.YEAR),
+            ) + yearly("Wedding anniversary", today.minusYears(19).plusDays(33), "family"),
+            chapters = listOf(
+                Chapter("chapter-study", "Graduate school", today.minusYears(30), today.minusYears(27), "#9370DB", "education"),
+                Chapter("chapter-city", "The city years", today.minusYears(26), today.minusYears(6).minusDays(41), "#4299E1", "career"),
+                Chapter("chapter-coast", "The coast years", today.minusYears(6).minusDays(40), null, "#38B2AC", "personal"),
+                Chapter("chapter-kitchen", "The kitchen", today.minusDays(230), today.minusDays(118), "#E8915D", "personal"),
+                Chapter("chapter-cello", "Learning the cello", today.minusYears(1).minusDays(100), null, "#C8A96E", "education"),
+                Chapter("chapter-evening", "Evening classes", today.minusYears(2), today.plusDays(84), "#68D391", "education"),
+            ),
+            categories = colors.map { (id, hex) -> LifeCategory(id, id.replaceFirstChar { it.titlecase() }, hex) },
+        )
     }
 
     /** thingGLANCE's page for the screenshot demo: a small household's things, dates and plans. */

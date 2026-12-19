@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,18 +61,18 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             val scope = rememberCoroutineScope()
             val controller = remember { LauncherController(graph, scope) }
             val dockEnabled by graph.prefs.dockEnabled.collectAsState()
-            // Home, then a planning page per app (D80). The list is derived, so it is one instance
+            // A planning page per app, Home, and lifeGLANCE's page (D80, D88). The list is derived, so it is one instance
             // until it really changes: availability emits on every provider read, and a new (equal)
             // list each time would rebuild the pager's pages.
             val availability by controller.repository.availability.collectAsState()
             val apps by remember { derivedStateOf { PlanningPages.apps(availability) } }
             // The list can change while the launcher is up, and the pager must not move when it
-            // does. Two things see to that. Indices count away from Home (PlanningPages; the pager
-            // is laid out in reverse below), so an app joining the end of the list takes a new
-            // index and Home is 0 throughout. And each page has a key, so if an app joins or leaves
-            // nearer Home than the page in front, the pager finds that page's new index while it
-            // measures, before anything is drawn.
-            val pager = rememberPagerState(initialPage = PlanningPages.HOME) { PlanningPages.count(apps) }
+            // does. Each page has a key, so when an app's page joins or leaves nearer the right
+            // end than the page in front (lifeGLANCE's always does), the pager finds that page's
+            // new index while it measures, before anything is drawn. For the same reason the state
+            // is not saved with the activity: an index saved with lifeGLANCE's page there would
+            // open another page in a launcher that has not read it yet. A new activity starts on Home.
+            val pager = remember { PagerState(currentPage = PlanningPages.home(apps)) { PlanningPages.count(apps) } }
             val c = GlanceTheme.colors
             SolidWallpaperEffect(graph.prefs)
             val hideStatusBar by graph.prefs.hideStatusBar.collectAsState()
@@ -93,7 +92,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             // Home press: back to Home, overlays closed, search cleared.
             LaunchedEffect(homePressCount) {
                 controller.closeOverlays()
-                pager.animateScrollToPage(PlanningPages.HOME)
+                pager.animateScrollToPage(PlanningPages.home(apps))
             }
             // A header icon on Home asked for its app's planning page (showPlanning).
             LaunchedEffect(controller.planningRequests) {
@@ -103,21 +102,21 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             LaunchedEffect(pager.settledPage, apps, foregroundCount) {
                 PlanningPages.appAt(pager.settledPage, apps)?.let { controller.repository.planningShown(it) }
             }
-            // Back with an overlay closes it; back on a planning page returns Home. On Home it does
+            // Back with an overlay closes it; back on any other page returns Home. On Home it does
             // nothing: the launcher is the bottom of the back stack, and handing the gesture to the
             // system played its back-to-home animation over Home itself.
             BackHandler {
                 when {
                     controller.drawerOpen || controller.settingsOpen || controller.diagnosticsOpen || controller.notificationHistoryOpen || controller.searchActive || controller.pinnedEditorOpen || controller.appMenuFor != null || controller.schedFiltersOpen || controller.seriesOpen != null || controller.quickAdd != null -> controller.closeOverlays()
-                    pager.currentPage != PlanningPages.HOME -> scope.launch { pager.animateScrollToPage(PlanningPages.HOME) }
+                    pager.currentPage != PlanningPages.home(apps) -> scope.launch { pager.animateScrollToPage(PlanningPages.home(apps)) }
                 }
             }
 
             Box(Modifier.fillMaxSize().background(c.background)) {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        // Home is the star on every size; each app's planning is a swipe further left.
-                        // reverseLayout puts index 0, Home, on the right with the rest leftwards.
+                        // Home is the star on every size; each app's planning is a swipe further left,
+                        // and lifeGLANCE's page a swipe right. reverseLayout puts index 0 on the right.
                         HorizontalPager(
                             state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1, reverseLayout = true,
                             key = { page -> PlanningPages.key(page, apps) },
@@ -150,9 +149,9 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
                         delay(2500)
                         if (controller.toast == toast) controller.toast = null
                     }
-                    // On a planning page the page indicator is where the toast would land, so the
+                    // Away from Home the page indicator is where the toast would land, so the
                     // toast rides above it there.
-                    val overPlanning by remember { derivedStateOf { pager.currentPage != PlanningPages.HOME } }
+                    val overPlanning by remember { derivedStateOf { pager.currentPage != PlanningPages.home(apps) } }
                     val lift = if (overPlanning) PageIndicatorToastLift + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
                     Box(
                         Modifier
@@ -170,7 +169,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
 }
 
 /**
- * The page indicator over the pager (D80): there while a planning page is in view, and fading
+ * The page indicator over the pager (D80): there while any page but Home is in view, and fading
  * with the swipe so that it is gone on Home, the page its house goes back to. It is not composed
  * at all on Home, where it would take taps meant for what is under it, nor under a quick-add sheet. The
  * fade is read in the draw phase, so a swipe redraws the pill without recomposing the root.
@@ -178,15 +177,16 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
 @Composable
 private fun PlanningIndicator(pager: PagerState, apps: List<GlanceApp>, controller: LauncherController, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    // How far the pager is from Home, in pages: 0 on Home, 1 and more on a planning page.
-    fun fromHome(): Float = abs(pager.currentPage - PlanningPages.HOME + pager.currentPageOffsetFraction)
-    val inView by remember(pager) { derivedStateOf { fromHome() > 0.02f } }
+    // How far the pager is from Home, in pages, either way: 0 on Home, 1 and more on another page.
+    val home = PlanningPages.home(apps)
+    fun fromHome(): Float = abs(pager.currentPage - home + pager.currentPageOffsetFraction)
+    val inView by remember(pager, home) { derivedStateOf { fromHome() > 0.02f } }
     if (!inView || controller.quickAdd != null || apps.isEmpty()) return
     PageIndicator(
         apps = apps,
         current = PlanningPages.appAt(pager.currentPage, apps),
         onPick = { app -> PlanningPages.indexOf(app, apps)?.let { scope.launch { pager.animateScrollToPage(it) } } },
-        onHome = { scope.launch { pager.animateScrollToPage(PlanningPages.HOME) } },
+        onHome = { scope.launch { pager.animateScrollToPage(home) } },
         modifier = modifier.graphicsLayer { alpha = fromHome().coerceIn(0f, 1f) },
     )
 }

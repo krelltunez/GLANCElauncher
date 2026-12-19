@@ -526,10 +526,13 @@ private fun HomeHeader(controller: LauncherController) {
                     GlanceApp.DAYGLANCE -> GlanceIntents.launchDayGlance(context)
                     GlanceApp.LASTGLANCE -> GlanceIntents.launchLastGlance(context)
                     GlanceApp.THINGGLANCE -> GlanceIntents.launchThingGlance(context)
+                    GlanceApp.LIFEGLANCE -> GlanceIntents.launchLifeGlance(context)
                 }
             }
             // The screenshot demo hides the badge: a clean header (Settings says it is on).
-            val word = if (availability.demoForced) null else appStatusWord(availability.freshness(app), now, app.staleAfter)
+            // lifeGLANCE without its data shows nothing here, so there is no demo to warn of.
+            val quiet = availability.demoForced || (app == GlanceApp.LIFEGLANCE && !availability.lifeGlanceShown)
+            val word = if (quiet) null else appStatusWord(availability.freshness(app), now, app.staleAfter)
             Box(
                 Modifier
                     .size(34.dp)

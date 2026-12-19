@@ -4,6 +4,8 @@ import app.glance.launcher.data.provider.DayGlanceSnapshot
 import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.data.provider.GlanceClient
 import app.glance.launcher.data.provider.LastGlanceSnapshot
+import app.glance.launcher.data.provider.LifeGlanceParser
+import app.glance.launcher.data.provider.LifeGlanceSnapshot
 import app.glance.launcher.data.provider.MemorySnapshotCache
 import app.glance.launcher.data.provider.Outbox
 import app.glance.launcher.data.provider.OutboxEntry
@@ -64,6 +66,7 @@ class ProviderRepository(
     private val day = MutableStateFlow<DayGlanceSnapshot?>(null)
     private val last = MutableStateFlow<LastGlanceSnapshot?>(null)
     private val thing = MutableStateFlow<ThingGlanceSnapshot?>(null)
+    private val life = MutableStateFlow<LifeGlanceSnapshot?>(null)
     private val installed = MutableStateFlow(GlanceApp.values().associateWith { false })
     private val outbox = MutableStateFlow(Outbox.decode(store.load()))
     private val outboxLock = Mutex()
@@ -86,6 +89,7 @@ class ProviderRepository(
     private val _people = MutableStateFlow(fallback.people.value)
     private val _choreActivity = MutableStateFlow(fallback.choreActivity.value)
     private val _thingGlance = MutableStateFlow<ThingGlanceData?>(null)
+    private val _lifeGlance = MutableStateFlow<LifeGlanceData?>(null)
     private val _availability = MutableStateFlow(Availability(dayGlanceInstalled = false, lastGlanceInstalled = false))
 
     override val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
@@ -101,6 +105,7 @@ class ProviderRepository(
     override val people: StateFlow<List<Person>> = _people.asStateFlow()
     override val choreActivity: StateFlow<Map<LocalDate, Int>> = _choreActivity.asStateFlow()
     override val thingGlance: StateFlow<ThingGlanceData?> = _thingGlance.asStateFlow()
+    override val lifeGlance: StateFlow<LifeGlanceData?> = _lifeGlance.asStateFlow()
     override val availability: StateFlow<Availability> = _availability.asStateFlow()
 
     /** The pending writes, for tests and the settings sheet. */
@@ -110,7 +115,13 @@ class ProviderRepository(
     override val refreshRequests: StateFlow<Map<GlanceApp, RefreshRequest>> = _refreshRequests.asStateFlow()
 
     override suspend fun requestRefresh(app: GlanceApp): String? {
-        val live = when (app) { GlanceApp.DAYGLANCE -> dayLive; GlanceApp.LASTGLANCE -> lastLive; GlanceApp.THINGGLANCE -> thingLive }
+        if (!app.refreshes) return null
+        val live = when (app) {
+            GlanceApp.DAYGLANCE -> dayLive
+            GlanceApp.LASTGLANCE -> lastLive
+            GlanceApp.THINGGLANCE -> thingLive
+            GlanceApp.LIFEGLANCE -> lifeLive
+        }
         if (!live) return null
         val clientId = UUID.randomUUID().toString()
         _refreshRequests.value = _refreshRequests.value + (app to RefreshRequest(clientId, clock.instant()))
@@ -137,6 +148,7 @@ class ProviderRepository(
                             GlanceApp.DAYGLANCE -> SnapshotParser.dayGlance(rows, today)
                             GlanceApp.LASTGLANCE -> SnapshotParser.lastGlance(rows, today)
                             GlanceApp.THINGGLANCE -> ThingGlanceParser.parse(rows)
+                            GlanceApp.LIFEGLANCE -> LifeGlanceParser.parse(rows)
                         }
                     }
                 }
@@ -147,12 +159,13 @@ class ProviderRepository(
                     GlanceApp.DAYGLANCE -> day.value = snapshot as DayGlanceSnapshot
                     GlanceApp.LASTGLANCE -> last.value = snapshot as LastGlanceSnapshot
                     GlanceApp.THINGGLANCE -> thing.value = snapshot as ThingGlanceSnapshot
+                    GlanceApp.LIFEGLANCE -> life.value = snapshot as LifeGlanceSnapshot
                 }
             }
             recompute()
         }
         // Demo-mode writes go to the fallback, whose flows then move; mirror them.
-        for (flow in listOf(fallback.tasks, fallback.seriesGroups, fallback.goals, fallback.projects, fallback.routines, fallback.frames, fallback.dayShape, fallback.weather, fallback.chores, fallback.people, fallback.choreActivity, fallback.thingGlance)) {
+        for (flow in listOf(fallback.tasks, fallback.seriesGroups, fallback.goals, fallback.projects, fallback.routines, fallback.frames, fallback.dayShape, fallback.weather, fallback.chores, fallback.people, fallback.choreActivity, fallback.thingGlance, fallback.lifeGlance)) {
             scope.launch { flow.collect { recompute() } }
         }
         scope.launch { demoOverride.collect { recompute() } }
@@ -270,6 +283,11 @@ class ProviderRepository(
                 thing.value = snapshot
                 reflected = snapshot?.reflected ?: emptySet()
             }
+            GlanceApp.LIFEGLANCE -> {
+                val snapshot = rows?.let { LifeGlanceParser.parse(it) }
+                life.value = snapshot
+                reflected = snapshot?.reflected ?: emptySet()
+            }
         }
         val remaining = outboxLock.withLock {
             val kept = outbox.value.filterNot { e -> e.app == app && (e.clientId in reflected || e.expired(now)) }
@@ -297,6 +315,7 @@ class ProviderRepository(
         val d = if (forced) null else day.value
         val l = if (forced) null else last.value
         val t = if (forced) null else thing.value
+        val m = if (forced) null else life.value
         val dayPending = pending.filter { it.app == GlanceApp.DAYGLANCE }
         val lastPending = pending.filter { it.app == GlanceApp.LASTGLANCE }
         _tasks.value = if (d != null) Outbox.applyToTasks(d.tasks, dayPending) else fallback.tasks.value
@@ -321,6 +340,13 @@ class ProviderRepository(
             t != null -> Outbox.applyToThings(t.data, pending.filter { it.app == GlanceApp.THINGGLANCE })
             else -> null
         }
+        // Nor for a missing lifeGLANCE.
+        _lifeGlance.value = when {
+            forced -> fallback.lifeGlance.value
+            m != null -> Outbox.applyToLife(m.data, pending.filter { it.app == GlanceApp.LIFEGLANCE })
+            else -> null
+        }
+        val lifeInstalled = installed.value[GlanceApp.LIFEGLANCE] == true
         val thingInstalled = installed.value[GlanceApp.THINGGLANCE] == true
         val dayInstalled = installed.value[GlanceApp.DAYGLANCE] == true
         val lastInstalled = installed.value[GlanceApp.LASTGLANCE] == true
@@ -336,6 +362,9 @@ class ProviderRepository(
             thingGlanceInstalled = thingInstalled,
             thingGlance = if (t != null) DataSource.LIVE else DataSource.DEMO,
             thingGlanceFreshness = freshness(t != null, thingInstalled, t?.updatedAt, t?.meta),
+            lifeGlanceInstalled = lifeInstalled,
+            lifeGlance = if (m != null) DataSource.LIVE else DataSource.DEMO,
+            lifeGlanceFreshness = freshness(m != null, lifeInstalled, m?.updatedAt, m?.meta),
             demoForced = forced,
         )
     }
@@ -349,6 +378,7 @@ class ProviderRepository(
     private val dayLive: Boolean get() = day.value != null && !demoOverride.value
     private val lastLive: Boolean get() = last.value != null && !demoOverride.value
     private val thingLive: Boolean get() = thing.value != null && !demoOverride.value
+    private val lifeLive: Boolean get() = life.value != null && !demoOverride.value
 
     private suspend fun enqueue(app: GlanceApp, action: String, payload: JSONObject, patch: Patch, clientId: String = UUID.randomUUID().toString()) {
         val entry = OutboxEntry(clientId, app, app.action(action), payload.toString(), clock.instant(), patch)
@@ -464,6 +494,18 @@ class ProviderRepository(
         if (!thingLive) return fallback.sendThingDate(event)
         if (event.sent || _thingGlance.value?.canSend != true) return
         enqueue(GlanceApp.THINGGLANCE, "SEND", JSONObject().put("event_key", event.key), Patch.SendThing(event.key))
+    }
+
+    override suspend fun createMilestone(draft: MilestoneDraft): Milestone {
+        if (!lifeLive) return fallback.createMilestone(draft)
+        val clientId = UUID.randomUUID().toString()
+        val milestone = LifeGlance.created(clientId, draft, life.value?.data?.categories ?: emptyList())
+        enqueue(
+            GlanceApp.LIFEGLANCE, "CREATE",
+            JSONObject().put("title", draft.title).put("date", draft.date.toString()).put("date_precision", draft.precision.name.lowercase()),
+            Patch.AddMilestone(milestone), clientId,
+        )
+        return milestone
     }
 
     // endregion

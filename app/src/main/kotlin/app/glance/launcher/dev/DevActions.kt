@@ -61,6 +61,7 @@ object DevActions {
                 val a = repo.availability.value
                 logParts("dayglance", dump(a.dayGlanceFreshness, repo.refreshRequests.value[GlanceApp.DAYGLANCE]?.clientId, repo.dayGlanceWeatherForDump()))
                 logParts("lastglance", dump(a.lastGlanceFreshness, repo.refreshRequests.value[GlanceApp.LASTGLANCE]?.clientId))
+                if (a.lifeGlanceInstalled) logParts("lifeglance", dump(a.lifeGlanceFreshness, null))
                 if (a.thingGlanceInstalled) logParts("thingglance", dump(a.thingGlanceFreshness, repo.refreshRequests.value[GlanceApp.THINGGLANCE]?.clientId))
             }
         }

@@ -122,6 +122,7 @@ kotlin {
 
 dependencies {
     implementation(project(":daydial"))
+    implementation(project(":lifedial"))
 
     val bom = platform(libs.compose.bom)
     implementation(bom)

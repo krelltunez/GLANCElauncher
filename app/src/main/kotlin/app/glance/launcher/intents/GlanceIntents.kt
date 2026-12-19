@@ -21,6 +21,7 @@ object GlanceIntents {
     const val LASTGLANCE_PACKAGE = "com.lastglance.app"
     private const val LASTGLANCE_MAIN = "com.lastglance.app.MainActivity"
     const val THINGGLANCE_PACKAGE = "com.thingglance.app"
+    const val LIFEGLANCE_PACKAGE = "com.lifeglance.app"
 
     /** dayGLANCE's own voice capture entry point; the launcher asks for no microphone permission. */
     const val ACTION_DAYGLANCE_VOICE = "com.dayglance.app.ACTION_VOICE_INPUT"
@@ -135,6 +136,31 @@ object GlanceIntents {
             return
         }
         start(context, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), "thingGLANCE")
+    }
+
+    /**
+     * lifeGLANCE has no link scheme: an item is opened by an extra on its main activity, as its
+     * widgets do (its `docs/launcher-integration.md`).
+     */
+    private fun openLifeGlance(context: Context, extra: String, id: String) {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .setClassName(LIFEGLANCE_PACKAGE, "$LIFEGLANCE_PACKAGE.MainActivity")
+            .putExtra(extra, id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        start(context, intent, "lifeGLANCE")
+    }
+
+    fun openMilestone(context: Context, milestoneId: String) = openLifeGlance(context, "widget_milestone_id", milestoneId)
+    fun openChapter(context: Context, chapterId: String) = openLifeGlance(context, "launcher_chapter_id", chapterId)
+
+    /** lifeGLANCE opened plainly, wherever it was last. */
+    fun launchLifeGlance(context: Context) {
+        val intent = context.packageManager.getLaunchIntentForPackage(LIFEGLANCE_PACKAGE)
+        if (intent == null) {
+            Toast.makeText(context, "lifeGLANCE is not installed.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        start(context, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), "lifeGLANCE")
     }
 
     fun installPrompt(context: Context, packageName: String) {

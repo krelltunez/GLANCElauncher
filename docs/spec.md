@@ -37,10 +37,11 @@ the dial takes the space and the pinned row is the user area (D5).
 
 **Pages.** A horizontal pager on every size: Home on the right, and to its left one planning
 page per app, dayGLANCE's nearest, lastGLANCE's beyond it (D80), and thingGLANCE's last, there
-only when thingGLANCE is installed and readable (D81). Home is the default page
+only when thingGLANCE is installed and readable (D81). lifeGLANCE's page is the one to the right
+of Home, there only while lifeGLANCE has shared its data (D88). Home is the default page
 and where the Home button and Back return. There is no side-by-side mode: the pane split made
 the dial a third of the width, so the dial gets the height on every size and planning is a
-swipe (D17). No user screens to the right of Home. While a planning page is in front a small
+swipe (D17). No user screens. While a planning page is in front a small
 pill at the foot of the page, above the taskbar or the navigation bar, shows one dot per
 planning page in the app's colour, in the order the pages sit, the page in front filled; a tap
 on a dot goes to its page. After the dots, at the end Home is on, a house goes back to Home
@@ -129,7 +130,8 @@ app's menu (D53), and a long-press drag upward launches in split screen, like th
 pencil opens an editor: the pins on top with long-press drag to reorder and a cross to remove,
 the app list below to add (D23).
 
-**Search bar.** A trigger: the drawer button, a dayGLANCE / lastGLANCE chip, a magnifier, the
+**Search bar.** A trigger: the drawer button, a dayGLANCE / lastGLANCE chip (and lifeGLANCE,
+when its page is there, D88), a magnifier, the
 hint text and the mic. Tapping opens the full-screen search above the keyboard (D18).
 
 ## The Day Dial
@@ -205,6 +207,14 @@ the seven things closest to the end of their window, each with its life ring, li
 countdown; and plan charges month by month. The words on a date are the app's own. The "+" is
 sky blue and opens the app's add-a-thing form. Installed and never opened, the page asks to
 open the app once.
+
+**lifeGLANCE's page** (D88), right of Home while the app has shared its data: the Life Dial
+(`:lifedial`), the year with January 1 at the top, and beside it On this day, Coming up and
+Recently. Chapters are bands round the year, solid where lived and dashed ahead; milestones are
+dots on the bezel, or an arc over the month for one known only by its month. The hub has the
+age, the year, the current chapter and the days left. A milestone, a band or the hub's chapter
+opens the same thing in lifeGLANCE. No "+": a milestone is added from search. In landscape the
+dial has Home's size and place; elsewhere it sits over the cards.
 
 **Tablet landscape**: the header across the top and two columns under it, each scrolling on
 its own. dayGLANCE: month and agenda on the left, Goals and Projects on the right. lastGLANCE:
@@ -357,7 +367,8 @@ D73). Its digest fills the release slot of each app's `launcher_certs.xml`. The 
 certificate that stood in during development is out of both apps, and Google Play's app
 signing uses the same release key, so Play and sideloaded installs carry one certificate and
 the Play slot is not needed. The launcher declares `uses-permission` for both, and for
-thingGLANCE's `com.thingglance.permission.LAUNCHER`, which lists the same digest (D81). The provider and
+thingGLANCE's `com.thingglance.permission.LAUNCHER` (D81) and lifeGLANCE's
+`com.lifeglance.permission.LAUNCHER` (D88), which list the same digest. The provider and
 the launcher receiver are both behind the permission, so Play and sideloaded builds
 interoperate and no other app can read or write. `knownSigner` exists from Android 12 (API
 31), so the launcher's minSdk is 31: below it the launcher could only ever show demo data
@@ -381,6 +392,8 @@ tier and re-pushes; a dead one runs a headless refresh, the web bundle in a WebV
 Activity that syncs, pushes the snapshot and reports, at most once per ten minutes (D40, D46).
 thingGLANCE keeps the same contract on its own clock (D81): asked every three hours on a
 return to Home and every ten minutes while its page is in front, and stale after a day.
+lifeGLANCE is never asked (D88): it has no background run, so it shares its data when it is
+opened, reads as stale after 30 days, and a milestone captured here waits up to 90 days for it.
 Every request and run is logged in the app's meta. The UI shows when the data is stale: each
 app's icon in Home's header carries an amber dot once its data is unconfirmed for an hour (or
 is demo), the header of its planning page says so in words, and the diagnostics panel
@@ -401,7 +414,8 @@ the GLANCEvault (a server and encryption that a launcher should not depend on of
 **In v1**: Home, planning, drawer, search, mic, hide apps, the taskbar with split screen,
 light and dark themes, the phone layouts above, the real-data pass above. Added since: app
 shortcuts in search and pinned shortcuts (D47, D48), notification dots (D50), themed icons
-(D51), double-tap to lock (D52), settings export and import (D63), and notification history (D83).
+(D51), double-tap to lock (D52), settings export and import (D63), notification history (D83),
+and lifeGLANCE's page (D88).
 
 **Not in v1**: user screens, any widget grid, a taskbar that stays on top of other apps, gesture customisation beyond the basic swipes, icon packs, work-profile
 separation, SCHED presets and pickers.

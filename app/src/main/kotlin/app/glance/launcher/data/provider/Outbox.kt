@@ -2,6 +2,9 @@ package app.glance.launcher.data.provider
 
 import android.content.Context
 import app.glance.launcher.data.Chore
+import app.glance.launcher.data.LifeGlance
+import app.glance.launcher.data.LifeGlanceData
+import app.glance.launcher.data.Milestone
 import app.glance.launcher.data.Person
 import app.glance.launcher.data.Routine
 import app.glance.launcher.data.Task
@@ -28,7 +31,7 @@ data class OutboxEntry(
     val createdAt: Instant,
     val patch: Patch,
 ) {
-    fun expired(now: Instant): Boolean = Duration.between(createdAt, now) > Outbox.EXPIRY
+    fun expired(now: Instant): Boolean = Duration.between(createdAt, now) > app.writeExpiry
 }
 
 /** The optimistic change a pending write makes to the launcher's copy of the data. */
@@ -53,12 +56,11 @@ sealed class Patch {
     /** A cleared date put back; [event] is the whole date, since the snapshot no longer lists it. */
     data class RestoreThing(val event: ThingEvent) : Patch()
     data class SendThing(val eventKey: String) : Patch()
+    /** [milestone]'s id is the write's client id, which lifeGLANCE gives the milestone it creates. */
+    data class AddMilestone(val milestone: Milestone) : Patch()
 }
 
 object Outbox {
-    /** A write the app has not reflected after this long is dropped and the launcher's copy snaps back. */
-    val EXPIRY: Duration = Duration.ofHours(24)
-
     fun applyToTasks(tasks: List<Task>, entries: List<OutboxEntry>): List<Task> {
         var out = tasks
         for (e in entries) {
@@ -141,6 +143,11 @@ object Outbox {
         return out
     }
 
+    fun applyToLife(data: LifeGlanceData, entries: List<OutboxEntry>): LifeGlanceData {
+        val added = entries.mapNotNull { (it.patch as? Patch.AddMilestone)?.milestone }.filter { m -> data.milestones.none { it.id == m.id } }
+        return if (added.isEmpty()) data else data.copy(milestones = data.milestones + added)
+    }
+
     // region persistence
 
     fun encode(entries: List<OutboxEntry>): String {
@@ -192,6 +199,9 @@ object Outbox {
         is Patch.DecideThing -> JSONObject().put("type", "decideThing").put("eventKey", p.eventKey)
         is Patch.RestoreThing -> JSONObject().put("type", "restoreThing").put("event", encodeThingEvent(p.event))
         is Patch.SendThing -> JSONObject().put("type", "sendThing").put("eventKey", p.eventKey)
+        is Patch.AddMilestone -> JSONObject().put("type", "addMilestone").put("id", p.milestone.id).put("title", p.milestone.title)
+            .put("date", p.milestone.date.toString()).put("precision", p.milestone.precision.name.lowercase())
+            .put("category", p.milestone.category).put("color", p.milestone.colorHex)
     }
 
     private fun decodePatch(o: JSONObject): Patch? = when (o.optString("type")) {
@@ -207,6 +217,13 @@ object Outbox {
         "decideThing" -> Patch.DecideThing(o.getString("eventKey"))
         "restoreThing" -> Patch.RestoreThing(decodeThingEvent(o.getJSONObject("event")))
         "sendThing" -> Patch.SendThing(o.getString("eventKey"))
+        "addMilestone" -> Patch.AddMilestone(
+            Milestone(
+                id = o.getString("id"), title = o.getString("title"), date = LocalDate.parse(o.getString("date")),
+                precision = LifeGlanceParser.precision(o.optString("precision")),
+                category = o.optString("category", LifeGlance.DEFAULT_CATEGORY), colorHex = o.optString("color", LifeGlance.AMBER),
+            ),
+        )
         else -> null
     }
 

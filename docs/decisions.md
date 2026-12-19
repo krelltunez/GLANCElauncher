@@ -1027,9 +1027,9 @@ entries by number, so the numbers never change. Files and pull requests named "i
     And a series whose next occurrence is past the days sent looks ended, so its card reads
     "0/0 tasks".
 
-87. **The lifeGLANCE screen: estimated, not built.** `LIFE_SCREEN_SPEC.md` describes a page to the
+87. **The lifeGLANCE screen: estimated, then built as decision 88.** `LIFE_SCREEN_SPEC.md` describes a page to the
     right of Home with two candidate designs. The sizes and what lifeGLANCE has today are in
-    [life-screen-estimate.md](life-screen-estimate.md). These are proposals, waiting for review.
+    [life-screen-estimate.md](life-screen-estimate.md). These proposals were accepted.
 
     lifeGLANCE would be the fourth app, not the third as the spec has it, and optional like
     thingGLANCE (decision 81): its page, its search chip and its line in the data status exist
@@ -1058,3 +1058,43 @@ entries by number, so the numbers never change. Files and pull requests named "i
     lifeGLANCE has no voice entry of its own and needs none. Capture needs its own reading of
     dates: quick add takes "friday" and "October 3" as the next one, and a milestone is as often
     the last.
+
+88. **The lifeGLANCE page: the year view.** Decision 87's proposals, built as far as Design A's
+    year: lifeGLANCE's side, the page with its cards, the dial and capture. Stepping through
+    chapters, the portrait and phone layouts and Design B wait until the year has been used on
+    the tablet.
+
+    The page is the first to the right of Home, which revises decisions 17 and 80, and is there
+    only while lifeGLANCE's data can be read (or under the screenshot demo). Never opened, the
+    app has shared nothing: its icon is in Home's header and it has no page. The app being absent
+    is ordinary, so it never falls back to demo data as dayGLANCE and lastGLANCE do. Home's index
+    moves by one when the page comes or goes, so the pager keeps its place by page key, and a new
+    activity always starts on Home.
+
+    In landscape the dial is on the left, at Home's size and place, so the swipe between the two
+    reads as the dial changing scale. The cards are beside it: On this day, Coming up (three) and
+    Recently (two). Elsewhere the dial sits over the cards, for now. No "+" on this page: a
+    milestone is captured from search, and the app's own form is a tap on the header away.
+
+    On the dial, January 1 is at the top. Chapters are bands in the order they began, the oldest
+    innermost, with the title along the band where it fits. Solid is lived, dashed is an ongoing
+    chapter's time ahead, and a planned end is drawn faint up to its date. Milestones are dots on
+    the bezel, filled once past, the latest one picked out; one known only by month is an arc
+    over that month, and one known only by year is left to the cards. The hub has the age, the
+    year, the chapter begun last of those running and the days left, which a small dial leaves out.
+
+    Words are no finer than the date: a month-precision milestone is "next month", never "in 23
+    days". On this day takes days in earlier years and months all month, as the app does, never a
+    year. A yearly series is listed there once, from its first year.
+
+    No `REFRESH` is sent, since the app has no background run to answer one. Its data is
+    therefore called old only after 30 days, and a captured milestone waits 90 days rather than
+    24 hours for the app to show it. It shows on the page meanwhile. Its id is the one the
+    launcher chose, so a resend cannot add it twice.
+
+    The search chip steps dayGLANCE, lastGLANCE, lifeGLANCE. `MilestoneParser` reads dates the
+    way a memory is told: a bare weekday is the last one, a day with no year is the nearest one
+    either way, "june 2019" stays a month and "graduated 1996" a year, and no date at all is
+    today. A future year with no "in" before it stays in the title ("Blade Runner 2049"). Spoken,
+    "add..." with this chip makes a milestone, while "add a task" and "remind me to" still make a
+    task.

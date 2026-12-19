@@ -9,6 +9,7 @@ import app.glance.daydial.DialBlockKind
 import app.glance.daydial.DialFrame
 import app.glance.daydial.DialRoutine
 import app.glance.launcher.data.Frame
+import app.glance.launcher.data.MilestoneDraft
 import app.glance.launcher.data.Routine
 import app.glance.launcher.data.SeriesChip
 import app.glance.launcher.data.Task
@@ -214,6 +215,12 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
     fun addChore(name: String) = scope.launch {
         repository.addChore(name)
         toast = "Added to lastGLANCE: $name"
+    }
+
+    /** It shows on the page at once; lifeGLANCE itself takes it in when it is next opened. */
+    fun createMilestone(draft: MilestoneDraft) = scope.launch {
+        val m = repository.createMilestone(draft)
+        toast = "Added to lifeGLANCE: ${m.title}"
     }
 
     // thingGLANCE's page: the app's own three actions on a date (its `useEventActions`).

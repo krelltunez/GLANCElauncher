@@ -1,8 +1,9 @@
 # The lifeGLANCE screen: estimate
 
 December 18, 2026. The answer to [LIFE_SCREEN_SPEC.md](LIFE_SCREEN_SPEC.md), from reading lifeGLANCE
-5.3.0 and this launcher at decision 86. Nothing is built. The proposals are decision 87 in
-[decisions.md](decisions.md) and wait for review.
+5.3.0 and this launcher at decision 86. The proposals are decision 87 in
+[decisions.md](decisions.md). Pieces 1, 2, 3, 4 and 9 have since been built, as decision 88; the
+rest of this page is as it was written before that.
 
 ## What lifeGLANCE has today
 

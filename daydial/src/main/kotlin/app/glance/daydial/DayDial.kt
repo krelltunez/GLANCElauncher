@@ -452,7 +452,8 @@ private fun DrawScope.arcRect(cx: Float, cy: Float, r: Float): Pair<Offset, Size
 /** Compose arcs start at 3 o'clock; the dial's zero is 12 o'clock. */
 private fun startAngleOf(min: Float): Float = DialGeometry.degrees(min) - 90f
 
-private fun DrawScope.strokeArc(
+/** An arc of radius [r] between two dial minutes, 1440 to the turn. Public for `:lifedial`, as are the three below. */
+fun DrawScope.strokeArc(
     cx: Float, cy: Float, r: Float, startMin: Float, endMin: Float,
     color: Color, width: Float, alpha: Float, cap: StrokeCap = StrokeCap.Butt,
     dash: androidx.compose.ui.graphics.PathEffect? = null,
@@ -471,7 +472,7 @@ private fun DrawScope.strokeArc(
     )
 }
 
-private fun sectorPath(cx: Float, cy: Float, rInner: Float, rOuter: Float, startMin: Float, endMin: Float): Path {
+fun sectorPath(cx: Float, cy: Float, rInner: Float, rOuter: Float, startMin: Float, endMin: Float): Path {
     val path = Path()
     val start = startAngleOf(startMin)
     val sweep = DialGeometry.degrees(endMin - startMin)
@@ -481,7 +482,7 @@ private fun sectorPath(cx: Float, cy: Float, rInner: Float, rOuter: Float, start
     return path
 }
 
-private fun DrawScope.drawFace(cx: Float, cy: Float, s: Float) {
+fun DrawScope.drawFace(cx: Float, cy: Float, s: Float) {
     drawCircle(DialColors.Face, radius = 500f * s, center = Offset(cx, cy))
     // Chapter ring (bezel).
     drawCircle(DialColors.Ink, radius = DialGeometry.R_BEZEL * s, center = Offset(cx, cy), alpha = 0.07f, style = Stroke(2f * s))
@@ -856,7 +857,8 @@ private fun DrawScope.drawRoutines(
     }
 }
 
-private fun DrawScope.drawNow(cx: Float, cy: Float, s: Float, nowMin: Int, needleDegrees: Float) {
+/** The needle at [needleDegrees], its dot, and the afterglow over the hour (a twenty-fourth of the turn) behind it. */
+fun DrawScope.drawNow(cx: Float, cy: Float, s: Float, nowMin: Int, needleDegrees: Float) {
     // Afterglow: 15 sectors over the previous hour, stacking to about 0.15 at the needle.
     for (i in 0 until DialGeometry.TRAIL_STEPS) {
         val from = max(0f, nowMin - DialGeometry.TRAIL_STEP_MIN * (i + 1f))

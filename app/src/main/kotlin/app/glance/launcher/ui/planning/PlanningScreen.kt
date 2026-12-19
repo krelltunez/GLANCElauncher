@@ -87,6 +87,7 @@ import app.glance.launcher.ui.common.DayCell
 import app.glance.launcher.ui.common.DataStatusLabel
 import app.glance.launcher.ui.common.GlanceCard
 import app.glance.launcher.ui.common.LastGlanceWordmark
+import app.glance.launcher.ui.common.LifeGlanceWordmark
 import app.glance.launcher.ui.common.ThingGlanceWordmark
 import app.glance.launcher.ui.common.LucideIcon
 import app.glance.launcher.ui.common.ProgressBar
@@ -118,6 +119,7 @@ fun PlanningPage(app: GlanceApp, controller: LauncherController, modifier: Modif
     GlanceApp.DAYGLANCE -> DayGlancePage(controller, modifier)
     GlanceApp.LASTGLANCE -> LastGlancePage(controller, modifier)
     GlanceApp.THINGGLANCE -> ThingGlancePage(controller, modifier)
+    GlanceApp.LIFEGLANCE -> LifePage(controller, modifier)
 }
 
 /** Month and agenda, then Goals and Projects: below them in one column, beside them in tablet landscape. */
@@ -386,7 +388,7 @@ internal fun TwoColumns(
  * above it.
  */
 @Composable
-private fun ColumnFoot(controller: LauncherController) {
+internal fun ColumnFoot(controller: LauncherController) {
     val dockEnabled by controller.graph.prefs.dockEnabled.collectAsState()
     Spacer(Modifier.height(PageFootReserve))
     if (!dockEnabled) Spacer(Modifier.navigationBarsPadding())
@@ -397,7 +399,7 @@ private fun ColumnFoot(controller: LauncherController) {
  * instead, D80), "planning", and that app's own data status, long-pressed for diagnostics.
  */
 @Composable
-private fun PlanningHeader(app: GlanceApp, controller: LauncherController) {
+internal fun PlanningHeader(app: GlanceApp, controller: LauncherController) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
     val availability by controller.repository.availability.collectAsState()
@@ -408,16 +410,21 @@ private fun PlanningHeader(app: GlanceApp, controller: LauncherController) {
                 GlanceApp.DAYGLANCE -> GlanceIntents.launchDayGlance(context)
                 GlanceApp.LASTGLANCE -> GlanceIntents.launchLastGlance(context)
                 GlanceApp.THINGGLANCE -> GlanceIntents.launchThingGlance(context)
+                GlanceApp.LIFEGLANCE -> GlanceIntents.launchLifeGlance(context)
             }
         }) {
             when (app) {
                 GlanceApp.DAYGLANCE -> Wordmark("day", size = 20.dp)
                 GlanceApp.LASTGLANCE -> LastGlanceWordmark(size = 18.dp)
                 GlanceApp.THINGGLANCE -> ThingGlanceWordmark(size = 18.dp)
+                GlanceApp.LIFEGLANCE -> LifeGlanceWordmark(size = 20.dp)
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Text("planning", color = c.textMuted, fontSize = 13.sp)
+        // lifeGLANCE's page is not for planning.
+        if (app != GlanceApp.LIFEGLANCE) {
+            Spacer(Modifier.width(8.dp))
+            Text("planning", color = c.textMuted, fontSize = 13.sp)
+        }
         Spacer(Modifier.width(10.dp))
         DataStatusLabel(availability, app, Instant.now(), onLongPress = { controller.diagnosticsOpen = true })
     }

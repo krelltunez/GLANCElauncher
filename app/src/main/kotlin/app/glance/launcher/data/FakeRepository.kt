@@ -233,7 +233,7 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
                 val slug = title.lowercase().replace(' ', '-')
                 val completed = done(day, i)
                 add(Task("recurring-$slug-$date", title, date, null, 0, isAllDay = true, completed = completed,
-                    completedAt = if (completed) date.atTime(9, 0).atZone(zone).toInstant() else null, colorHex = color, projectId = project))
+                    completedAt = if (completed) date.atTime(9, 0).atZone(zone).toInstant() else null, colorHex = color, projectId = project, recurringId = slug))
             }
         }
         daily("proj-knee", TaskColors.GREEN, "Heel slides", "Wall sits", "Calf raises", "Balance practice") { day, i -> day in -2L..-1L || (day == 0L && i == 0) }
@@ -294,6 +294,9 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
         add(Task(id("inbox"), "Write README for the launcher", null, null, 60, colorHex = TaskColors.ORANGE, projectId = "proj-home"))
         add(Task(id("inbox"), "Research drip irrigation controllers", null, null, 30, colorHex = TaskColors.TEAL, projectId = "proj-garden"))
 
+        // A repeating project with one-off work too, so its card has both bars.
+        add(Task(id("inbox"), "Book the six-week check-up", null, null, 15, colorHex = TaskColors.GREEN, projectId = "proj-knee"))
+
         // Project history: completed work in the past weeks drives the progress bars.
         fun past(daysBack: Long, title: String, dur: Int, project: String, color: String, done: Boolean = true) {
             val d = today.minusDays(daysBack)
@@ -313,6 +316,7 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
         past(11, "Hip mobility", 30, "proj-strength", TaskColors.TEAL)
         past(5, "Core circuit", 30, "proj-strength", TaskColors.TEAL)
         past(16, "Map the garden zones", 45, "proj-garden", TaskColors.TEAL)
+        past(6, "Buy a resistance band", 30, "proj-knee", TaskColors.GREEN)
         past(2, "Finish chapter 4", 40, "proj-reading", TaskColors.INDIGO)
 
         // Upcoming scheduled work spread across the month, for the month view and agenda.

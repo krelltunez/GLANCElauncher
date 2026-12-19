@@ -81,6 +81,7 @@ import app.glance.daydial.computeBreakdown
 import app.glance.launcher.data.Cadence
 import app.glance.launcher.data.CadenceState
 import app.glance.launcher.data.GroupedTasks
+import app.glance.launcher.data.ProgressMath
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.intents.GlanceIntents
@@ -701,16 +702,15 @@ private fun DialPanel(
 
     // Corner readouts, clockwise from top-left: inbox count, deadlines in the next seven days,
     // lastGLANCE's due-now count (launcher-only), done ring. Inbox and done are dayGLANCE's own.
-    val done = tasks.count { it.date == date && it.completed }
-    val total = tasks.count { it.date == date }
+    val done = remember(tasks, date) { ProgressMath.dayDone(tasks, date) }
     val appInboxCount by controller.repository.inboxCount.collectAsState()
     val inbox = InboxCount.of(appInboxCount, tasks)
     val deadlines = tasks.count { t -> !t.completed && t.deadline != null && ChronoUnit.DAYS.between(today, t.deadline).let { it in 0..7 } }
-    val complications = remember(done, total, inbox, deadlines, lastGlance.dueNow) {
+    val complications = remember(done, inbox, deadlines, lastGlance.dueNow) {
         listOf(
             DialComplication.Count("Inbox", inbox, DialGlyphs.Inbox, onClick = { GlanceIntents.openInbox(context) }),
             DialComplication.Count("Deadlines", deadlines, DialGlyphs.CalendarClock, onClick = { GlanceIntents.openDayGlance(context, "dayglance://today") }),
-            DialComplication.Ring("Done", if (total == 0) 0f else done.toFloat() / total, "${(if (total == 0) 0 else done * 100 / total)}", onClick = { GlanceIntents.openDay(context, date, dial = true) }),
+            DialComplication.Ring("Done", done.fraction ?: 0f, "${done.percent ?: 0}", onClick = { GlanceIntents.openDay(context, date, dial = true) }),
             DialComplication.Count("Due now", lastGlance.dueNow, GlanceIcons.Flame, accent = if (lastGlance.dueNow > 0) c.danger else null, onClick = { GlanceIntents.openLastGlance(context) }),
         )
     }

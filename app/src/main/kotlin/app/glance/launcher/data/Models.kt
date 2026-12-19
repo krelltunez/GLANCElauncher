@@ -3,6 +3,7 @@ package app.glance.launcher.data
 import app.glance.daydial.titleWithoutTags
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /** Where a task came from; read-only items cannot be completed from the launcher. */
 enum class TaskSource { DAYGLANCE, CALENDAR }
@@ -29,6 +30,8 @@ data class Task(
     val source: TaskSource = TaskSource.DAYGLANCE,
     /** dayGLANCE's energy axis: "effort" (default) or "restore". */
     val energy: String? = null,
+    /** The repeating task this is one day's occurrence of; null for a one-off. */
+    val recurringId: String? = null,
 ) {
     val isRestore: Boolean get() = energy == "restore" || (energy == null && RESTORE_WORDS.any { w -> title.lowercase().split(' ', ':').contains(w) })
     val isScheduled: Boolean get() = date != null && (startMin != null || isAllDay)
@@ -347,28 +350,84 @@ data class TaskDraft(
 /** Progress as dayGLANCE computes it: duration-weighted, null when nothing is measurable. */
 data class Progress(val completedMinutes: Int, val totalMinutes: Int, val done: Int, val total: Int) {
     val fraction: Float? get() = if (totalMinutes <= 0) null else completedMinutes.toFloat() / totalMinutes
+    val percent: Int? get() = if (totalMinutes <= 0) null else ProgressMath.percent(completedMinutes.toDouble() / totalMinutes)
 }
 
+/** What a project's card says: its lasting progress, and its day when it has repeating work. */
+data class ProjectCardProgress(
+    val lasting: Progress,
+    /** False when the only work is repeating: "0/0 tasks" reads as wrong there. */
+    val showCount: Boolean,
+    /** Starts again each day; null when nothing of the project repeats that day. */
+    val day: Progress?,
+)
+
+/** dayGLANCE's `packages/agenda-core/src/progress.js`, and its Day Dial's `computeDayCompletion`. */
 object ProgressMath {
-    /** Only non-archived tasks with the project count; a task without a duration counts as 30 minutes. */
-    fun project(projectId: String, tasks: List<Task>): Progress {
-        val mine = tasks.filter { it.projectId == projectId }
-        val total = mine.sumOf { if (it.durationMin > 0) it.durationMin else 30 }
-        val done = mine.filter { it.completed }.sumOf { if (it.durationMin > 0) it.durationMin else 30 }
-        return Progress(done, total, mine.count { it.completed }, mine.size)
+    private val Task.weight: Int get() = if (durationMin > 0) durationMin else 30
+
+    private fun of(tasks: List<Task>, weight: (Task) -> Int): Progress {
+        val done = tasks.filter { it.completed }
+        return Progress(done.sumOf(weight), tasks.sumOf(weight), done.size, tasks.size)
+    }
+
+    /** Whole percent, rounded as dayGLANCE rounds it, in doubles so a half falls the same way. */
+    fun percent(fraction: Double): Int = (fraction * 100).roundToInt()
+
+    /**
+     * A project's lasting progress. An occurrence of a repeating task is not in it: a series never
+     * finishes. A task without a duration counts as 30 minutes.
+     */
+    fun project(projectId: String, tasks: List<Task>): Progress =
+        of(tasks.filter { it.projectId == projectId && it.recurringId == null }) { it.weight }
+
+    /**
+     * A project's repeating tasks on [date], and, when the project itself [repeats], its one-offs
+     * dated that day. Null when there are none.
+     */
+    fun projectDay(projectId: String, tasks: List<Task>, date: LocalDate, repeats: Boolean): Progress? =
+        tasks.filter { it.projectId == projectId && it.date == date && (repeats || it.recurringId != null) }
+            .ifEmpty { null }?.let { mine -> of(mine) { it.weight } }
+
+    /**
+     * A project's card on [today]. The snapshot does not say which projects repeat, but only a
+     * repeating one has [groups]; one drawn task by task has none, so its one-offs stay out of the day.
+     */
+    fun projectCard(projectId: String, tasks: List<Task>, groups: List<SeriesGroup>, today: LocalDate): ProjectCardProgress {
+        val lasting = project(projectId, tasks)
+        val hasSeries = tasks.any { it.projectId == projectId && it.recurringId != null && it.date != null && it.date >= today }
+        return ProjectCardProgress(
+            lasting = lasting,
+            showCount = lasting.total > 0 || !hasSeries,
+            day = projectDay(projectId, tasks, today, repeats = groups.any { it.projectId == projectId }),
+        )
     }
 
     /** Weighted average of the goal's projects, each weighted by its total task minutes. */
-    fun goal(goalId: String, projects: List<Project>, tasks: List<Task>): Float {
-        val mine = projects.filter { it.goalId == goalId && it.status != GoalStatus.ARCHIVED }
-        var weighted = 0f
+    fun goal(goalId: String, projects: List<Project>, tasks: List<Task>): Double {
+        var weighted = 0.0
         var weight = 0
-        for (p in mine) {
-            val pr = project(p.id, tasks)
-            val f = pr.fraction ?: continue
-            weighted += f * pr.totalMinutes
+        for ((_, pr) in goalBars(goalId, projects, tasks)) {
+            weighted += pr.completedMinutes.toDouble() / pr.totalMinutes * pr.totalMinutes
             weight += pr.totalMinutes
         }
-        return if (weight == 0) 0f else weighted / weight
+        return if (weight == 0) 0.0 else weighted / weight
     }
+
+    /**
+     * The goal's projects that have something to measure, for its row's segments. One without is
+     * left out: an empty segment would say it has made no progress.
+     */
+    fun goalBars(goalId: String, projects: List<Project>, tasks: List<Task>): List<Pair<Project, Progress>> =
+        projects.filter { it.goalId == goalId && it.status != GoalStatus.ARCHIVED }
+            .map { it to project(it.id, tasks) }
+            .filter { (_, pr) -> pr.totalMinutes > 0 }
+
+    /**
+     * How much of [date]'s planned time is done, for the dial's Done ring: timed tasks by their
+     * minutes. All-day items have no minutes to weigh, and a calendar event is not the user's to
+     * complete.
+     */
+    fun dayDone(tasks: List<Task>, date: LocalDate): Progress =
+        of(tasks.filter { it.date == date && !it.isAllDay && it.startMin != null && it.completable && it.durationMin > 0 }) { it.durationMin }
 }

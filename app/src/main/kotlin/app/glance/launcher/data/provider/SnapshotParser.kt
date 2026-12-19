@@ -186,6 +186,7 @@ object SnapshotParser {
             deadline = date(o.str("deadline")),
             source = if (o.str("source") == "calendar") TaskSource.CALENDAR else TaskSource.DAYGLANCE,
             energy = o.str("energy"),
+            recurringId = o.str("recurringId"),
         )
     }
 

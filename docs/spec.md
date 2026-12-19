@@ -120,7 +120,7 @@ lastGLANCE was tried and rejected.
 
 **Dial complications.** From a 520 px dial the four corners carry the in-app complications:
 Inbox count (top left, opens the Inbox), Deadlines in the next seven days (top right, opens
-today's calendar), a Done ring (bottom left, opens today's dial) and lastGLANCE's Due now
+today's calendar), a Done ring weighed by minutes (bottom left, opens today's dial, D86) and lastGLANCE's Due now
 count (bottom right, opens the Soon filter), the last a launcher-only addition (D17, D19).
 
 **Pinned apps.** One row, showing what fits, with a "+N" button for the rest (D41). Pins can be
@@ -180,7 +180,7 @@ agenda (a grouped project's day is one mark, D84); the agenda, a direct port of 
 the rolling 14-day window from the selected day, the Overdue section, deadline cards, today's
 routine pills, the uniform two-line card, one card for a grouped project's day right under the
 date (D84), the filter sheet, whose selections are remembered (D61); then Goals (rings with per-project bars, soonest target date first, D67) and Projects
-(cards with progress). The "+" is orange and opens the one-line task sheet at once (through
+(cards with progress, and a line for today where work repeats, D86). The "+" is orange and opens the one-line task sheet at once (through
 the search parser).
 
 **lastGLANCE's page** (D82): the app's header heatmap at the top, a column a week and a cell

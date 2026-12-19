@@ -994,8 +994,7 @@ entries by number, so the numbers never change. Files and pull requests named "i
     groups, and the launcher draws exactly what it did before. A mode this build does not know
     is skipped, so its tasks are drawn one by one rather than lost.
 
-    Not done: the Done ring counts tasks where dayGLANCE weighs them by minutes, and project
-    cards and goals count repeating occurrences, which dayGLANCE leaves out.
+    The Done ring and the project and goal cards are decision 86.
 
 85. **Titles hide their wikilinks, as in dayGLANCE.** dayGLANCE sends a task's title as typed,
     and the launcher took out only the tags, so a task linked to a note showed `[[Folder/Note]]`
@@ -1004,3 +1003,26 @@ entries by number, so the numbers never change. Files and pull requests named "i
     link reads as the note's name (its alias when it has one), and a Markdown link reads as its
     label. It is the one function for this: `Task.cleanTitle` calls it, where it had a copy of
     its own. Search still matches the title as typed, so a task can be found by its note.
+
+86. **Done and progress follow dayGLANCE's rules.** The same day read one figure on the app's dial
+    and another on the launcher's, and a project of daily tasks had a bar that could never fill.
+
+    The Done ring is the Day Dial's (`computeDayCompletion`): the day's timed tasks, weighed by
+    minutes. All-day items have no minutes to weigh and calendar events are not the user's to
+    complete, so neither counts, and a repeating project's chips do not move it. A day with
+    nothing to weigh is an empty ring. The legend's Done stays a count of tasks: it says so, "3/9".
+
+    A project's lasting progress leaves out the occurrences of repeating tasks, known by the
+    `recurringId` dayGLANCE has sent since its first snapshot: a series never finishes. Goals
+    follow, since they weigh their projects. Nothing to measure means no bar, on a card and
+    among a goal's segments, where an empty one would say there has been no progress.
+
+    Repeating work gets its own line on the project's card, "Today 1/3" with the minutes and a
+    bar that starts again each day, as on the app's card. With no other work the card leaves out
+    "0/0 tasks". Percentages round rather than truncate, as the app's do.
+
+    Two limits come from what the snapshot carries. It does not say that a project repeats, and
+    in one that does the app also counts the one-offs dated today in the day's line; only a
+    project with `seriesGroups` is known to repeat, so one drawn task by task leaves them out.
+    And a series whose next occurrence is past the days sent looks ended, so its card reads
+    "0/0 tasks".

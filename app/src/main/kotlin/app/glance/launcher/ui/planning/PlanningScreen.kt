@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.glance.daydial.formatDuration
 import app.glance.launcher.data.Cadence
 import app.glance.launcher.data.CadenceState
 import app.glance.launcher.data.Chore
@@ -75,6 +77,7 @@ import app.glance.launcher.data.Person
 import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.ProgressMath
 import app.glance.launcher.data.Project
+import app.glance.launcher.data.SeriesGroup
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.intents.GlanceIntents
@@ -150,7 +153,7 @@ private fun DayGlancePage(controller: LauncherController, modifier: Modifier) {
                     Spacer(Modifier.height(4.dp))
                     GoalsSection(goals, projects, tasks, jumps = null)
                     Spacer(Modifier.height(20.dp))
-                    ProjectsSection(projects, tasks, jumps = null, columns = 2)
+                    ProjectsSection(projects, tasks, seriesGroups, jumps = null, columns = 2)
                 },
             )
         } else {
@@ -159,7 +162,7 @@ private fun DayGlancePage(controller: LauncherController, modifier: Modifier) {
                 Spacer(Modifier.height(20.dp))
                 Column(Modifier.onGloballyPositioned { jumps.goalsY = it.positionInParent().y }) { GoalsSection(goals, projects, tasks, jumps) }
                 Spacer(Modifier.height(20.dp))
-                Column(Modifier.onGloballyPositioned { jumps.projectsY = it.positionInParent().y }) { ProjectsSection(projects, tasks, jumps, columns = if (compact) 1 else 2) }
+                Column(Modifier.onGloballyPositioned { jumps.projectsY = it.positionInParent().y }) { ProjectsSection(projects, tasks, seriesGroups, jumps, columns = if (compact) 1 else 2) }
                 Spacer(Modifier.height(16.dp))
                 BackToTopRow(jumps)
             }
@@ -576,7 +579,9 @@ private fun GoalRow(goal: Goal, projects: List<Project>, tasks: List<Task>) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
     val color = hexColor(goal.colorHex)
-    val fraction = ProgressMath.goal(goal.id, projects, tasks)
+    val progress = ProgressMath.goal(goal.id, projects, tasks)
+    val fraction = progress.toFloat()
+    val bars = ProgressMath.goalBars(goal.id, projects, tasks)
     val today = LocalDate.now()
     Row(Modifier.fillMaxWidth().clickable { GlanceIntents.openGoal(context, goal.id) }, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -587,15 +592,14 @@ private fun GoalRow(goal: Goal, projects: List<Project>, tasks: List<Task>) {
                 drawArc(c.track, 0f, 360f, false, tl, Size(r * 2, r * 2), style = Stroke(stroke))
                 drawArc(if (fraction >= 1f) c.success else color, -90f, 360f * fraction.coerceIn(0f, 1f), false, tl, Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Round))
             }
-            Text("${(fraction * 100).toInt()}%", color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("${ProgressMath.percent(progress)}%", color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(goal.title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (projects.isNotEmpty()) {
+            if (bars.isNotEmpty()) {
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (p in projects) {
-                        val pr = ProgressMath.project(p.id, tasks)
+                    for ((p, pr) in bars) {
                         ProgressBar(pr.fraction, hexColor(p.colorHex), Modifier.weight(1f), height = 4.dp)
                     }
                 }
@@ -619,7 +623,7 @@ private fun TargetDateText(target: LocalDate, today: LocalDate, modifier: Modifi
 }
 
 @Composable
-private fun ProjectsSection(projects: List<Project>, tasks: List<Task>, jumps: ColumnJumps?, columns: Int) {
+private fun ProjectsSection(projects: List<Project>, tasks: List<Task>, seriesGroups: List<SeriesGroup>, jumps: ColumnJumps?, columns: Int) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
     SectionHeader("Projects") {
@@ -631,12 +635,16 @@ private fun ProjectsSection(projects: List<Project>, tasks: List<Task>, jumps: C
     }
     Spacer(Modifier.height(8.dp))
     val rows = SchedAgenda.standaloneProjects(projects).chunked(columns)
+    // A project's day starts again at midnight, with or without a new snapshot.
+    val nowMin = rememberNowMinute()
+    val today = remember(nowMin) { LocalDate.now() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in rows) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Only some cards have a day's row, so a pair takes the taller one's height.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (p in row) {
-                    val pr = ProgressMath.project(p.id, tasks)
-                    GlanceCard(Modifier.weight(1f).clickable { GlanceIntents.openProject(context, p.id) }, accentTop = hexColor(p.colorHex), padding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp)) {
+                    val pr = ProgressMath.projectCard(p.id, tasks, seriesGroups, today)
+                    GlanceCard(Modifier.weight(1f).fillMaxHeight().clickable { GlanceIntents.openProject(context, p.id) }, accentTop = hexColor(p.colorHex), padding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp)) {
                         // The project's own target date (dayGLANCE #2160) at the top right,
                         // beside the title; the title gives way first when space is short.
                         // A project on hold says so there instead, with no date warning (D78).
@@ -645,15 +653,32 @@ private fun ProjectsSection(projects: List<Project>, tasks: List<Task>, jumps: C
                             if (p.status == GoalStatus.ON_HOLD) {
                                 Text("On hold", color = c.textMuted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                             } else {
-                                p.targetDate?.let { TargetDateText(it, LocalDate.now(), Modifier.padding(start = 8.dp)) }
+                                p.targetDate?.let { TargetDateText(it, today, Modifier.padding(start = 8.dp)) }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        ProgressBar(pr.fraction, c.accent, height = 6.dp)
-                        Row(Modifier.padding(top = 4.dp)) {
-                            Text("${pr.done}/${pr.total} tasks", color = c.textSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                            val pct = pr.fraction?.let { "${(it * 100).toInt()}%" } ?: "–"
-                            Text(pct, color = if ((pr.fraction ?: 0f) >= 1f) c.success else c.textSecondary, fontSize = 11.sp)
+                        // No bar with nothing to measure, as on dayGLANCE's card: an empty one
+                        // would say there has been no progress.
+                        pr.lasting.fraction?.let {
+                            Spacer(Modifier.height(8.dp))
+                            ProgressBar(it, c.accent, height = 6.dp)
+                        }
+                        if (pr.showCount) {
+                            Row(Modifier.padding(top = 4.dp)) {
+                                Text("${pr.lasting.done}/${pr.lasting.total} tasks", color = c.textSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                pr.lasting.percent?.let {
+                                    Text("$it%", color = if (it >= 100) c.success else c.textSecondary, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        pr.day?.let { day ->
+                            Spacer(Modifier.height(8.dp))
+                            ProgressBar(day.fraction, c.accent, height = 6.dp)
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(GlanceIcons.Repeat, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(11.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Today ${day.done}/${day.total}", color = c.textSecondary, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                Text("${formatDuration(day.completedMinutes)} of ${formatDuration(day.totalMinutes)}", color = c.textSecondary, fontSize = 11.sp, maxLines = 1)
+                            }
                         }
                     }
                 }

@@ -154,6 +154,8 @@ Privacy policy: https://glance-apps.com/glancelauncher/privacy
 - [docs/spec.md](docs/spec.md): the launcher as built, and how it reads and writes the apps' data.
 - [docs/decisions.md](docs/decisions.md): the numbered decision log behind it.
 - [docs/building.md](docs/building.md): building, installing and testing from source.
+- [docs/LIFE_SCREEN_SPEC.md](docs/LIFE_SCREEN_SPEC.md): an exploration of a lifeGLANCE page, with its
+  [estimate](docs/life-screen-estimate.md). Not built.
 
 ## Support
 

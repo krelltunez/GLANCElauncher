@@ -1026,3 +1026,35 @@ entries by number, so the numbers never change. Files and pull requests named "i
     project with `seriesGroups` is known to repeat, so one drawn task by task leaves them out.
     And a series whose next occurrence is past the days sent looks ended, so its card reads
     "0/0 tasks".
+
+87. **The lifeGLANCE screen: estimated, not built.** `LIFE_SCREEN_SPEC.md` describes a page to the
+    right of Home with two candidate designs. The sizes and what lifeGLANCE has today are in
+    [life-screen-estimate.md](life-screen-estimate.md). These are proposals, waiting for review.
+
+    lifeGLANCE would be the fourth app, not the third as the spec has it, and optional like
+    thingGLANCE (decision 81): its page, its search chip and its line in the data status exist
+    only while its data can be read. It would be the first page right of Home, which revises
+    decisions 17 and 80.
+
+    The Life Dial gets its own module, `:lifedial`, depending on `:daydial`. The lanes, radii and
+    colour rules carry over, but the Day Dial measures everything in minutes of a day, and its
+    gestures, weather, sun and sleep have no place here. A few drawing helpers become public.
+
+    An ongoing chapter's ring runs a little past today, dashed and fading, with the needle at
+    about eleven o'clock. Ending it at today would put the start and the needle together at the
+    top, and an unfinished chapter would look complete. One with an end date ahead runs to it.
+
+    No `REFRESH` and no background run in the first build. The launcher works out ages,
+    countdowns and On this day from dates, so an old snapshot still reads right at midnight.
+    The stamps are sent all the same, since they are cheap. The price is that a captured
+    milestone waits in the app's queue, and a milestone from another device stays unseen, until
+    lifeGLANCE is next opened.
+
+    The snapshot holds only the user's own life, as the widgets do, and leaves out milestones the
+    user has hidden. A later "show on launcher" flag fits in the same filter, so it would need no
+    launcher change.
+
+    The mic works by way of the launcher's own recogniser, which fills the search bar.
+    lifeGLANCE has no voice entry of its own and needs none. Capture needs its own reading of
+    dates: quick add takes "friday" and "October 3" as the next one, and a milestone is as often
+    the last.

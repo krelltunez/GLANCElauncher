@@ -383,6 +383,21 @@ fun relativePhrase(block: DayBlock, nowMin: Int): String = when {
 fun extractTags(title: String): List<String> =
     Regex("(?<=^|\\s)#([\\p{L}\\p{N}_/-]+)").findAll(title).map { it.groupValues[1].lowercase() }.toList()
 
-/** Title without its inline tags. */
-fun titleWithoutTags(title: String): String =
-    title.replace(Regex("(?<=^|\\s)#[\\p{L}\\p{N}_/-]+"), "").replace(Regex("\\s{2,}"), " ").trim()
+private val WIKILINK = Regex("\\[\\[([^\\]|]+)(?:\\|([^\\]]+))?]]")
+private val MARKDOWN_LINK = Regex("\\[([^\\]\\n]+)]\\(https?://[^\\s)]+\\)")
+private val INLINE_TAG = Regex("(?<=^|\\s)#[\\p{L}\\p{N}_/-]+")
+private val SPACES = Regex("\\s+")
+
+/**
+ * A title as a reader should see it, by dayGLANCE's rule (`stripWikilinksAndTags`): without its
+ * inline tags and its [[wikilinks]], and with a Markdown link read as its label. A title that is
+ * nothing but a link, or a link and tags, is the note's name (the alias when it has one, else the
+ * name without folders and heading) rather than blank.
+ */
+fun titleWithoutTags(title: String): String {
+    val plain = title.replace(MARKDOWN_LINK) { it.groupValues[1] }
+    val text = plain.replace(WIKILINK, " ").replace(INLINE_TAG, "").replace(SPACES, " ").trim()
+    if (text.isNotEmpty()) return text
+    val (note, alias) = WIKILINK.find(plain)?.destructured ?: return text
+    return alias.trim().ifEmpty { note.substringBefore('#').substringAfterLast('/').trim() }.ifEmpty { note.trim() }
+}

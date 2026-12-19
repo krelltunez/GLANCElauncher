@@ -215,6 +215,25 @@ class DialGeometryTest {
         assertEquals("Write spec", titleWithoutTags("Write spec #Work #deep/focus"))
     }
 
+    /** The cases of dayGLANCE's taskUtils.wikilinks.test.js. */
+    @Test
+    fun `a wikilink is hidden, unless it is the whole title`() {
+        assertEquals("Plan trip", titleWithoutTags("Plan trip [[Trip notes]] #travel"))
+        assertEquals("Prepare", titleWithoutTags("Prepare [[Projects/dayGLANCE/NEXT- Prepare]] #obsidian"))
+        assertEquals("Read before bed", titleWithoutTags("Read [[Dune|the book]] before bed"))
+        assertEquals("Project brief", titleWithoutTags("[[Project brief]]"))
+        assertEquals("Project brief", titleWithoutTags("[[Projects/Client/Project brief]] #work"))
+        assertEquals("the book", titleWithoutTags("[[Projects/Dune|the book]]"))
+        assertEquals("Meeting notes", titleWithoutTags("[[Meeting notes#Agenda]]"))
+        assertEquals("", titleWithoutTags("#work"))
+    }
+
+    @Test
+    fun `a Markdown link reads as its label, and other brackets stay`() {
+        assertEquals("Fix it today", titleWithoutTags("[Fix it](https://example.com/a#b) today"))
+        assertEquals("Fix [draft] https://example.com/guide#setup", titleWithoutTags("Fix [draft] https://example.com/guide#setup"))
+    }
+
     @Test
     fun `drag - move snaps and clamps, resize keeps at least one step`() {
         val block = DialBlock("a", "A", 540, 60)

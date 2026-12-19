@@ -996,3 +996,11 @@ entries by number, so the numbers never change. Files and pull requests named "i
 
     Not done: the Done ring counts tasks where dayGLANCE weighs them by minutes, and project
     cards and goals count repeating occurrences, which dayGLANCE leaves out.
+
+85. **Titles hide their wikilinks, as in dayGLANCE.** dayGLANCE sends a task's title as typed,
+    and the launcher took out only the tags, so a task linked to a note showed `[[Folder/Note]]`
+    in the pill, SCHED, the dial and search. `titleWithoutTags` now follows the app's
+    `stripWikilinksAndTags`: the link goes and the words around it stay, a title that is only a
+    link reads as the note's name (its alias when it has one), and a Markdown link reads as its
+    label. It is the one function for this: `Task.cleanTitle` calls it, where it had a copy of
+    its own. Search still matches the title as typed, so a task can be found by its note.

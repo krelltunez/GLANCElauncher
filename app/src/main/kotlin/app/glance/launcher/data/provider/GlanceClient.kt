@@ -24,11 +24,18 @@ enum class GlanceApp(
     val collections: List<String>,
     val refreshEvery: Duration = Duration.ofMinutes(2),
     val staleAfter: Duration = Duration.ofHours(1),
+    /**
+     * Those of [collections] a supported build of the app may not serve: its provider answers with
+     * no cursor, and the collection is left out of the read rather than failing it.
+     */
+    val optional: Set<String> = emptySet(),
 ) {
     DAYGLANCE("com.dayglance.app", "com.dayglance.app.launcher", "com.dayglance.app.launcher.LauncherIntentReceiver",
         // Every collection SnapshotParser.dayGlance reads: one left out here is never queried, and
         // its part of the launcher stays empty with nothing failing (the weather ring did).
-        listOf("meta", "tasks", "goals", "projects", "routines", "frames", "dayShape", "weather")),
+        listOf("meta", "tasks", "goals", "projects", "routines", "frames", "dayShape", "weather", "seriesGroups"),
+        // Newer than the rest (dayGLANCE #2593).
+        optional = setOf("seriesGroups")),
     LASTGLANCE("com.lastglance.app", "com.lastglance.app.launcher", "com.lastglance.app.launcher.LauncherIntentReceiver",
         listOf("meta", "chores", "people")),
     THINGGLANCE("com.thingglance.app", "com.thingglance.app.launcher", "com.thingglance.app.launcher.LauncherIntentReceiver",
@@ -53,7 +60,8 @@ interface GlanceClient {
     /**
      * Every row of each of [app]'s collections, as the JSON text of its `json` column, or null when
      * the provider cannot be read: the app is not installed, is older than its launcher integration,
-     * or refuses the launcher's signature.
+     * or refuses the launcher's signature. A collection the app may lack ([GlanceApp.optional])
+     * is only missing from the map.
      */
     fun read(app: GlanceApp): Map<String, List<String>>?
 
@@ -62,6 +70,22 @@ interface GlanceClient {
 
     /** Call [onChange] whenever [app]'s provider notifies; the returned handle stops it. */
     fun observe(app: GlanceApp, onChange: () -> Unit): AutoCloseable
+}
+
+/**
+ * Every collection of [app] through [query], which answers null for no cursor. One that cannot be
+ * read means no live data from the app, unless it is [GlanceApp.optional]: then it is left out.
+ */
+internal fun readCollections(app: GlanceApp, query: (String) -> List<String>?): Map<String, List<String>>? {
+    val out = HashMap<String, List<String>>()
+    for (collection in app.collections) {
+        // SecurityException (not our signer), IllegalArgumentException (unknown authority) and
+        // anything else all mean the same thing to the launcher: the collection is not there.
+        val rows = try { query(collection) } catch (e: Exception) { null }
+        if (rows != null) out[collection] = rows
+        else if (collection !in app.optional) return null
+    }
+    return out
 }
 
 class AndroidGlanceClient(private val context: Context) : GlanceClient {
@@ -74,26 +98,15 @@ class AndroidGlanceClient(private val context: Context) : GlanceClient {
         false
     }
 
-    override fun read(app: GlanceApp): Map<String, List<String>>? {
-        val out = HashMap<String, List<String>>()
-        for (collection in app.collections) {
-            val uri = Uri.parse("content://${app.authority}/$collection")
+    override fun read(app: GlanceApp): Map<String, List<String>>? = readCollections(app) { collection ->
+        val uri = Uri.parse("content://${app.authority}/$collection")
+        context.contentResolver.query(uri, arrayOf("json"), null, null, null)?.use {
+            val col = it.getColumnIndex("json")
+            if (col < 0) return@use null
             val rows = ArrayList<String>()
-            try {
-                val cursor = context.contentResolver.query(uri, arrayOf("json"), null, null, null) ?: return null
-                cursor.use {
-                    val col = it.getColumnIndex("json")
-                    if (col < 0) return null
-                    while (it.moveToNext()) rows.add(it.getString(col))
-                }
-            } catch (e: Exception) {
-                // SecurityException (not our signer), IllegalArgumentException (unknown authority) and
-                // anything else all mean the same thing to the launcher: no live data from this app.
-                return null
-            }
-            out[collection] = rows
+            while (it.moveToNext()) rows.add(it.getString(col))
+            rows
         }
-        return out
     }
 
     override fun send(app: GlanceApp, action: String, payload: String, clientId: String) {

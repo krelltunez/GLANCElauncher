@@ -6,6 +6,7 @@ import app.glance.launcher.data.GoalStatus
 import app.glance.launcher.data.Overnight
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.ProgressMath
+import app.glance.launcher.data.SeriesChip
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskSource
 import java.time.LocalDate
@@ -44,6 +45,16 @@ object SchedAgenda {
     fun deadlinesByDate(tasks: List<Task>, today: LocalDate): Map<LocalDate, List<Task>> =
         tasks.filter { t -> t.date == null && t.deadline != null && (t.deadline >= today || t.completed) }.groupBy { it.deadline!! }
 
+    /**
+     * The day's repeating-project chips (`seriesSummaries`): the filters choose which tasks a chip
+     * lists and counts, one left with none is gone, and "hide completed" drops one that is all done.
+     */
+    fun chipsOn(chips: List<SeriesChip>, date: LocalDate, filters: SchedFilters = SchedFilters.NONE, hideCompleted: Boolean = false): List<SeriesChip> =
+        chips.filter { it.group.date == date }
+            .map { chip -> chip.copy(tasks = chip.tasks.filter { filters.matches(it) }) }
+            .filter { it.tasks.isNotEmpty() && (!hideCompleted || !it.isDone) }
+
+    /** The agenda's days. [tasks] are the rows drawn one by one, [chips] the repeating projects' days beside them. */
     fun days(
         tasks: List<Task>,
         window: List<LocalDate>,
@@ -52,6 +63,7 @@ object SchedAgenda {
         hideCompleted: Boolean = false,
         hidePastEvents: Boolean = false,
         now: LocalDateTime? = null,
+        chips: List<SeriesChip> = emptyList(),
     ): List<SchedDay> = window.map { date ->
         SchedDay(
             date = date,
@@ -59,12 +71,13 @@ object SchedAgenda {
                 filters.matches(t) && (!hideCompleted || !t.completed) && (!hidePastEvents || now == null || !isPastEvent(t, now))
             },
             deadlineTasks = deadlinesOn(tasks, date, today).filter { t -> filters.matches(t) && (!hideCompleted || !t.completed) },
+            series = chipsOn(chips, date, filters, hideCompleted),
         )
     }
 
     /** `visibleDays`: empty days are hidden unless asked for; today never counts as empty while routines are pending. */
     fun visible(days: List<SchedDay>, showEmptyDays: Boolean, today: LocalDate, todayHasRoutines: Boolean): List<SchedDay> =
-        days.filter { d -> showEmptyDays || d.tasks.isNotEmpty() || d.deadlineTasks.isNotEmpty() || (d.date == today && todayHasRoutines) }
+        days.filter { d -> showEmptyDays || d.tasks.isNotEmpty() || d.deadlineTasks.isNotEmpty() || d.series.isNotEmpty() || (d.date == today && todayHasRoutines) }
 
     /**
      * The Overdue section: incomplete scheduled tasks from before today AND before the visible
@@ -197,7 +210,7 @@ object SchedAgenda {
     }
 }
 
-data class SchedDay(val date: LocalDate, val tasks: List<Task>, val deadlineTasks: List<Task>)
+data class SchedDay(val date: LocalDate, val tasks: List<Task>, val deadlineTasks: List<Task>, val series: List<SeriesChip> = emptyList())
 
 /** An Overdue row: a scheduled task whose day is behind us, or an Inbox task whose deadline has passed. */
 data class OverdueRow(val task: Task, val deadlineKind: Boolean)

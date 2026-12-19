@@ -32,7 +32,8 @@ import androidx.compose.ui.unit.sp
  * The "All Day" pill beside the dial: one wrapping row of all-day items as chips (a 6dp dot in
  * the muted colour plus the title, incomplete first), and a second wrapping row for the
  * deadlines (a rose dot). Each chip is a button; rows wrap rather than truncate, and a chip
- * ellipsises only when its title is longer than the whole row.
+ * ellipsises only when its title is longer than the whole row. An item with a
+ * [DialBlock.count] shows it whole after the title, which gives way first.
  *
  * With [singleLine] (a phone, where the pill sits under a full-width dial) each row is exactly
  * one line: the chips that fit, then "+N" for the rest, which calls [onMore]. A wrapping pill
@@ -139,15 +140,23 @@ private fun Chip(b: DialBlock, dotFor: (DialBlock) -> Color, sans: FontFamily, i
     ) {
         Box(Modifier.size(6.dp).background(dotFor(b), CircleShape))
         Spacer(Modifier.width(6.dp))
+        val alpha = if (b.completed) 0.4f else 0.85f
+        val cap = if (capped) Modifier.widthIn(max = 200.dp) else Modifier
+        val count = b.count
         Text(
-            titleWithoutTags(b.title),
-            color = ink.copy(alpha = if (b.completed) 0.4f else 0.85f),
+            if (count == null) titleWithoutTags(b.title) else b.title,
+            color = ink.copy(alpha = alpha),
             fontSize = 14.sp,
             fontFamily = sans,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = if (capped) Modifier.widthIn(max = 200.dp) else Modifier,
+            // Weighted, the title is measured after the count and takes what that leaves.
+            modifier = if (count == null) cap else Modifier.weight(1f, fill = false).then(cap),
         )
+        if (count != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(count, color = ink.copy(alpha = alpha * 0.75f), fontSize = 14.sp, fontFamily = sans, maxLines = 1, softWrap = false)
+        }
     }
 }
 

@@ -29,6 +29,11 @@ data class DialBlock(
     val movable: Boolean = true,
     /** Effort or restore; feeds the breakdown totals only, never the wedge colour. */
     val kind: DialBlockKind = DialBlockKind.EFFORT,
+    /**
+     * Set on an all-day item that stands for several ("1/3"): the pill draws it after the title,
+     * never cut, and the title as given. Such an item is not [completable] itself.
+     */
+    val count: String? = null,
 ) {
     val endMin: Int get() = startMin + durationMin
 }

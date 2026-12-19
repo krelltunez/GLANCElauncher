@@ -65,8 +65,10 @@ import androidx.compose.ui.unit.sp
 import app.glance.daydial.DialGlyphs
 import app.glance.daydial.formatClock
 import app.glance.launcher.data.Goal
+import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.Routine
+import app.glance.launcher.data.SeriesChip
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskColors
 import app.glance.launcher.data.TaskSource
@@ -122,11 +124,11 @@ private val CardShape = RoundedCornerShape(12.dp)
  */
 class SchedJumps(val toGoals: () -> Unit, val toProjects: () -> Unit, val compact: Boolean = false)
 
-/** SCHED, starting at [startDay]. [tasks] is the whole task list; the view does its own grouping. */
+/** SCHED, starting at [startDay]. [grouped] holds the whole task list; the view sorts it into days. */
 @Composable
 fun SchedView(
     controller: LauncherController,
-    tasks: List<Task>,
+    grouped: GroupedTasks,
     routines: List<Routine>,
     projects: List<Project>,
     use24: Boolean,
@@ -137,6 +139,7 @@ fun SchedView(
     val c = GlanceTheme.colors
     val context = LocalContext.current
     val locale = Locale.getDefault()
+    val tasks = grouped.rows
     val nowMin = rememberNowMinute()
     val today = LocalDate.now()
     val now = remember(nowMin, today) { LocalDateTime.of(today, LocalTime.of(nowMin / 60, nowMin % 60)) }
@@ -145,8 +148,8 @@ fun SchedView(
     val filters = remember(controller.schedFilters, projects) { controller.schedFilters.live(projects.map { it.id }.toSet()) }
 
     val window = remember(startDay, controller.schedDaysShown) { SchedAgenda.window(startDay, controller.schedDaysShown) }
-    val days = remember(tasks, window, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now) {
-        SchedAgenda.days(tasks, window, today, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now)
+    val days = remember(grouped, window, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now) {
+        SchedAgenda.days(tasks, window, today, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now, grouped.calendarChips)
     }
     val todayRoutines = routines // the launcher's routines are today's set
     val visibleDays = SchedAgenda.visible(days, controller.schedShowEmptyDays, today, todayRoutines.isNotEmpty())
@@ -206,6 +209,9 @@ fun SchedView(
                     // The app's header carries the day's note and focus-log buttons; here the header opens the day.
                     Modifier.clickable { GlanceIntents.openDay(context, day.date) },
                 )
+                // Right under the date, above the deadlines, as the app has it: it stands for the
+                // day's all-day tasks, read first.
+                for (s in day.series) SchedSeriesCard(s, controller)
                 for (t in day.deadlineTasks) SchedDeadlineCard(t, day.date, controller, projects, now)
                 if (day.date == today) SchedRoutinePills(todayRoutines, today, controller, use24)
                 if (day.tasks.isNotEmpty()) {
@@ -479,6 +485,44 @@ private fun SchedDeadlineCard(task: Task, date: LocalDate, controller: LauncherC
                 }
             }
         }
+    }
+}
+
+/**
+ * A repeating project's all-day tasks of one day as one card (the app's `SchedSeriesChips`): an
+ * all-day card with a repeat glyph where a task has its checkbox and what is done at the end,
+ * never cut. A press opens the list to tick them in.
+ */
+@Composable
+private fun SchedSeriesCard(chip: SeriesChip, controller: LauncherController) {
+    val c = GlanceTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (chip.isDone) 0.55f else 1f)
+            .clip(CardShape)
+            .background(c.card, CardShape)
+            .border(1.dp, c.border, CardShape)
+            .leftBorder(hexColor(chip.group.colorHex))
+            .clickable { controller.seriesOpen = chip }
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+            if (chip.isDone) Icon(GlanceIcons.CheckCircle, "All done", tint = Green500, modifier = Modifier.size(22.dp))
+            else Icon(GlanceIcons.Repeat, "Repeating project", tint = c.textMuted, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                chip.group.title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                textDecoration = if (chip.isDone) TextDecoration.LineThrough else null, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Box(Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.CenterStart) {
+                Text("All day", color = c.textSecondary, fontSize = 14.sp)
+            }
+        }
+        Text(chip.count, color = c.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 

@@ -80,6 +80,7 @@ import app.glance.daydial.DialAlarm
 import app.glance.daydial.computeBreakdown
 import app.glance.launcher.data.Cadence
 import app.glance.launcher.data.CadenceState
+import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.intents.GlanceIntents
@@ -121,7 +122,12 @@ import androidx.compose.foundation.layout.widthIn
 fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
     val c = GlanceTheme.colors
     val repo = controller.repository
-    val tasks by repo.tasks.collectAsState()
+    val allTasks by repo.tasks.collectAsState()
+    val seriesGroups by repo.seriesGroups.collectAsState()
+    // A repeating project's day that dayGLANCE draws as one item is one item here too: everything
+    // below draws and counts the rows left, and the pill and the week strip draw the chips.
+    val grouped = remember(allTasks, seriesGroups) { GroupedTasks.of(allTasks, seriesGroups) }
+    val tasks = grouped.rows
     val frames by repo.frames.collectAsState()
     val routines by repo.routines.collectAsState()
     val shape by repo.dayShape.collectAsState()
@@ -142,7 +148,14 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
     val dialTasks = remember(tasks, layers) { layers.dialTasks(tasks) }
     val dayTasks = remember(dialTasks, date) { dialTasks.filter { it.date == date } }
     val dayBlocks = remember(dayTasks) { dayTasks.mapNotNull { it.toDialBlock() } }
-    val allDayBlocks = remember(dayBlocks) { dayBlocks.filter { it.isAllDay } }
+    // The pill stands in for the Day Dial's All Day pill, so it has a chip for a project off the
+    // calendar as well, as the app's has.
+    val dayChips = remember(grouped, date) { grouped.chips.filter { it.group.date == date } }
+    val allDayBlocks = remember(dayBlocks, dayChips) { dayBlocks.filter { it.isAllDay } + dayChips.map { it.toDialBlock() } }
+    val onPillTap = { b: app.glance.daydial.DialBlock ->
+        val chip = dayChips.firstOrNull { it.group.id == b.id }
+        if (chip != null) controller.seriesOpen = chip else GlanceIntents.openTask(context, b.id)
+    }
     // Deadlines due within a week of the shown day, from anywhere (Inbox included), soonest first,
     // as chips beside the all-day items. The chip text carries the distance ("in 2d").
     val deadlineBlocks = remember(tasks, date) {
@@ -241,7 +254,8 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                         AllDayPill(
                             allDayBlocks, Modifier.fillMaxWidth(), deadlines = deadlineBlocks, title = "All day & deadlines", ink = GlanceTheme.colors.text,
                             singleLine = true, onMore = { GlanceIntents.openDayGlance(context, "dayglance://today") },
-                        ) { b -> GlanceIntents.openTask(context, b.id) }
+                            onItemTap = onPillTap,
+                        )
                     },
                     // Six stats; a day with no routines, frames or sleep window lends the empty place to
                     // Done, then Focus. Done first: the phone dial has no corner readouts to show it.
@@ -282,11 +296,12 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                         AllDayPill(
                             allDayBlocks, Modifier.fillMaxWidth(), deadlines = deadlineBlocks, title = "All day & deadlines", ink = GlanceTheme.colors.text, roomy = !tight,
                             maxLines = pillLines, onMore = { GlanceIntents.openDayGlance(context, "dayglance://today") },
-                        ) { b -> GlanceIntents.openTask(context, b.id) }
+                            onItemTap = onPillTap,
+                        )
                         Spacer(Modifier.height(gap))
                         DialLegend(breakdown, Modifier.fillMaxWidth(), columns = 4, compact = tight, ink = GlanceTheme.colors.text)
                     },
-                    strip = { WeekStrip(controller, tasks, routines, today, Modifier.fillMaxWidth().fillMaxHeight()) },
+                    strip = { WeekStrip(controller, grouped, routines, today, Modifier.fillMaxWidth().fillMaxHeight()) },
                     below = { rows ->
                         LastGlanceSection(controller, lastGlance, nowInstant, twoColumns = true, rows = rows)
                         Spacer(Modifier.height(gap))
@@ -317,12 +332,12 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                 // hub and corner already show); lastGLANCE is stats only; the week strip gets real
                 // height. The dial takes what is left above.
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    AllDayPill(allDayBlocks, Modifier.weight(1f).fillMaxHeight(), deadlines = deadlineBlocks, title = "All day & deadlines", ink = GlanceTheme.colors.text) { b -> GlanceIntents.openTask(context, b.id) }
+                    AllDayPill(allDayBlocks, Modifier.weight(1f).fillMaxHeight(), deadlines = deadlineBlocks, title = "All day & deadlines", ink = GlanceTheme.colors.text, onItemTap = onPillTap)
                     // Focus before Done here: the dial's corner already shows Done.
                     DialLegend(breakdown, Modifier.weight(1f).fillMaxHeight(), columns = 3, compact = true, hide = setOf("Focus", "Done"), substitutes = listOf("Focus", "Done"), ink = GlanceTheme.colors.text)
                 }
                 Spacer(Modifier.height(gap))
-                WeekStrip(controller, tasks, routines, today, Modifier.fillMaxWidth().height(150.dp))
+                WeekStrip(controller, grouped, routines, today, Modifier.fillMaxWidth().height(150.dp))
                 Spacer(Modifier.height(gap))
                 LastGlanceSection(controller, lastGlance, nowInstant, twoColumns = lastGlanceTwoColumns, rows = 0)
                 Spacer(Modifier.height(gap))
@@ -884,12 +899,12 @@ private fun SmallOutlinedButton(label: String, onClick: () -> Unit) {
 
 /** The next seven days as day cells, today first. Tap shows that day on the dial; long-press opens it in dayGLANCE. */
 @Composable
-private fun WeekStrip(controller: LauncherController, tasks: List<Task>, routines: List<app.glance.launcher.data.Routine>, today: LocalDate, modifier: Modifier = Modifier) {
+private fun WeekStrip(controller: LauncherController, grouped: GroupedTasks, routines: List<app.glance.launcher.data.Routine>, today: LocalDate, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val locale = java.util.Locale.getDefault()
     val start = today
-    val byDate = remember(tasks) { tasks.filter { it.date != null }.groupBy { it.date!! } }
-    val deadlinesByDate = remember(tasks, today) { app.glance.launcher.ui.planning.SchedAgenda.deadlinesByDate(tasks, today) }
+    val byDate = remember(grouped) { grouped.cellItems() }
+    val deadlinesByDate = remember(grouped, today) { app.glance.launcher.ui.planning.SchedAgenda.deadlinesByDate(grouped.rows, today) }
     Row(modifier.fillMaxWidth()) {
         for (i in 0 until 7) {
             val date = start.plusDays(i.toLong())

@@ -24,6 +24,7 @@ class FakeRepository(
 ) : GlanceRepository {
 
     private val _tasks = MutableStateFlow(seed.tasks)
+    private val _seriesGroups = MutableStateFlow(seed.seriesGroups)
     private val _goals = MutableStateFlow(seed.goals)
     private val _projects = MutableStateFlow(seed.projects)
     private val _routines = MutableStateFlow(seed.routines)
@@ -37,6 +38,7 @@ class FakeRepository(
     private val _availability = MutableStateFlow(Availability(dayGlanceInstalled = true, lastGlanceInstalled = true))
 
     override val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
+    override val seriesGroups: StateFlow<List<SeriesGroup>> = _seriesGroups.asStateFlow()
     override val goals: StateFlow<List<Goal>> = _goals.asStateFlow()
     override val projects: StateFlow<List<Project>> = _projects.asStateFlow()
     override val routines: StateFlow<List<Routine>> = _routines.asStateFlow()
@@ -58,6 +60,7 @@ class FakeRepository(
      */
     fun reseed(seed: FakeSeed = FakeSeed(LocalDate.now(clock), clock.instant(), clock.zone)) {
         _tasks.value = seed.tasks
+        _seriesGroups.value = seed.seriesGroups
         _goals.value = seed.goals
         _projects.value = seed.projects
         _routines.value = seed.routines
@@ -177,6 +180,10 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
         Project("proj-strength", "Strength and mobility", "goal-fit", TaskColors.TEAL),
         Project("proj-garden", "Garden automation", "goal-home", TaskColors.TEAL),
         Project("proj-reading", "Reading list", null, TaskColors.INDIGO, "Standalone project"),
+        // Repeating projects: two drawn as one chip a day, one off the calendar ([seriesGroups]).
+        Project("proj-knee", "Physiotherapy exercises for the left knee", null, TaskColors.GREEN),
+        Project("proj-tidy", "Morning tidy-up", null, TaskColors.PURPLE),
+        Project("proj-herbs", "Herbs", null, TaskColors.TEAL),
     )
 
     val frames: List<Frame> = listOf(
@@ -213,7 +220,43 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
         })
     }
 
+    /**
+     * The repeating projects' occurrences, from a few days back to two weeks ahead, as dayGLANCE
+     * expands them: today one project is part done and one all done; three days ago nothing was
+     * done, which would fill Overdue if they were drawn one by one; and today's balance practice
+     * has a time of its own, so it is a timed row in no group.
+     */
+    private val series: List<Task> = buildList {
+        fun daily(project: String, color: String, vararg titles: String, done: (Long, Int) -> Boolean) {
+            for (day in -3L..14L) titles.forEachIndexed { i, title ->
+                val date = today.plusDays(day)
+                val slug = title.lowercase().replace(' ', '-')
+                val completed = done(day, i)
+                add(Task("recurring-$slug-$date", title, date, null, 0, isAllDay = true, completed = completed,
+                    completedAt = if (completed) date.atTime(9, 0).atZone(zone).toInstant() else null, colorHex = color, projectId = project))
+            }
+        }
+        daily("proj-knee", TaskColors.GREEN, "Heel slides", "Wall sits", "Calf raises", "Balance practice") { day, i -> day in -2L..-1L || (day == 0L && i == 0) }
+        daily("proj-tidy", TaskColors.PURPLE, "Make the bed", "Empty the dishwasher") { day, _ -> day in -2L..0L }
+        daily("proj-herbs", TaskColors.TEAL, "Water the herbs", "Turn the pots") { day, i -> day == -1L || (day == 0L && i == 0) }
+        val retimed = indexOfFirst { it.title == "Balance practice" && it.date == today }
+        set(retimed, get(retimed).copy(startMin = at(20, 15), durationMin = 15, isAllDay = false))
+    }
+
+    /** The [series] as dayGLANCE groups them, by its rule: the all-day occurrences of a project on a day. */
+    val seriesGroups: List<SeriesGroup> = series.filter { it.isAllDay }.groupBy { it.date!! to it.projectId!! }
+        .map { (key, tasks) ->
+            val (date, projectId) = key
+            SeriesGroup(
+                id = "$projectId:$date", projectId = projectId, date = date,
+                title = projects.first { it.id == projectId }.title, colorHex = tasks.first().colorHex,
+                mode = if (projectId == "proj-herbs") SeriesMode.HIDDEN else SeriesMode.SUMMARY,
+                done = tasks.count { it.completed }, total = tasks.size, taskIds = tasks.map { it.id },
+            )
+        }.sortedWith(compareBy({ it.date }, { it.title }))
+
     val tasks: List<Task> = buildList {
+        addAll(series)
         // A full day today.
         fun today(title: String, h: Int, m: Int, dur: Int, color: String, project: String? = null, done: Boolean = false, source: TaskSource = TaskSource.DAYGLANCE) {
             add(Task(id(if (source == TaskSource.CALENDAR) "evt" else "task"), title, today, at(h, m), dur, completed = done,

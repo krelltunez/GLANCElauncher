@@ -72,6 +72,7 @@ import app.glance.launcher.data.Chore
 import app.glance.launcher.data.Goal
 import app.glance.launcher.data.GoalStatus
 import app.glance.launcher.data.Person
+import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.ProgressMath
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.Task
@@ -121,6 +122,9 @@ fun PlanningPage(app: GlanceApp, controller: LauncherController, modifier: Modif
 private fun DayGlancePage(controller: LauncherController, modifier: Modifier) {
     val repo = controller.repository
     val tasks by repo.tasks.collectAsState()
+    val seriesGroups by repo.seriesGroups.collectAsState()
+    // For the month and the agenda; a project's progress is still over every task.
+    val grouped = remember(tasks, seriesGroups) { GroupedTasks.of(tasks, seriesGroups) }
     val goals by repo.goals.collectAsState()
     val projects by repo.projects.collectAsState()
     val routines by repo.routines.collectAsState()
@@ -138,7 +142,7 @@ private fun DayGlancePage(controller: LauncherController, modifier: Modifier) {
             TwoColumns(
                 GlanceApp.DAYGLANCE, controller, jumps.scroll,
                 left = {
-                    MonthSection(controller, tasks, routines, projects, use24, jumps = null, cellAspect = cellAspect)
+                    MonthSection(controller, grouped, routines, projects, use24, jumps = null, cellAspect = cellAspect)
                     Spacer(Modifier.height(16.dp))
                     BackToTopRow(jumps)
                 },
@@ -151,7 +155,7 @@ private fun DayGlancePage(controller: LauncherController, modifier: Modifier) {
             )
         } else {
             OneColumn(GlanceApp.DAYGLANCE, controller, compact, jumps.scroll) {
-                MonthSection(controller, tasks, routines, projects, use24, SchedJumps(jumps::toGoals, jumps::toProjects, compact = compact), cellAspect = cellAspect)
+                MonthSection(controller, grouped, routines, projects, use24, SchedJumps(jumps::toGoals, jumps::toProjects, compact = compact), cellAspect = cellAspect)
                 Spacer(Modifier.height(20.dp))
                 Column(Modifier.onGloballyPositioned { jumps.goalsY = it.positionInParent().y }) { GoalsSection(goals, projects, tasks, jumps) }
                 Spacer(Modifier.height(20.dp))
@@ -477,7 +481,7 @@ private fun BackToTopRow(jumps: ColumnJumps) {
 // region month + agenda
 
 @Composable
-private fun MonthSection(controller: LauncherController, tasks: List<Task>, routines: List<app.glance.launcher.data.Routine>, projects: List<Project>, use24: Boolean, jumps: SchedJumps?, cellAspect: Float = 1f) {
+private fun MonthSection(controller: LauncherController, grouped: GroupedTasks, routines: List<app.glance.launcher.data.Routine>, projects: List<Project>, use24: Boolean, jumps: SchedJumps?, cellAspect: Float = 1f) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
     val locale = Locale.getDefault()
@@ -489,8 +493,8 @@ private fun MonthSection(controller: LauncherController, tasks: List<Task>, rout
     val lead = ((month.dayOfWeek.value - firstDow.value) + 7) % 7
     val gridStart = month.minusDays(lead.toLong())
     val rows = ((lead + month.lengthOfMonth()) + 6) / 7
-    val byDate = remember(tasks) { tasks.filter { it.date != null }.groupBy { it.date!! } }
-    val deadlinesByDate = remember(tasks, today) { SchedAgenda.deadlinesByDate(tasks, today) }
+    val byDate = remember(grouped) { grouped.cellItems() }
+    val deadlinesByDate = remember(grouped, today) { SchedAgenda.deadlinesByDate(grouped.rows, today) }
 
     GlanceCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -537,7 +541,7 @@ private fun MonthSection(controller: LauncherController, tasks: List<Task>, rout
         }
     }
     // SCHED, as in the app: the rolling agenda starts at the selected day.
-    SchedView(controller, tasks, routines, projects, use24, startDay = selected, jumps = jumps)
+    SchedView(controller, grouped, routines, projects, use24, startDay = selected, jumps = jumps)
 }
 
 // endregion

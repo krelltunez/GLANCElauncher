@@ -150,6 +150,10 @@ object GlanceIcons {
 
     // region SCHED agenda (lucide, as in dayGLANCE's SchedTaskCard / SchedView)
 
+    /** Lucide "repeat". */
+    val Repeat: ImageVector by lazy {
+        stroked("Repeat") { line("m17 2 4 4-4 4"); line("M3 11v-1a4 4 0 0 1 4-4h14"); line("m7 22-4-4 4-4"); line("M21 13v1a4 4 0 0 1-4 4H3") }
+    }
     val Circle: ImageVector by lazy { stroked("Circle") { line("M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20z") } }
 
     val CheckCircle: ImageVector by lazy {

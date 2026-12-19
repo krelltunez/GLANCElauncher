@@ -961,3 +961,38 @@ entries by number, so the numbers never change. Files and pull requests named "i
     Not done: a choice of retention, entries per work profile (a chosen package is kept from
     whichever profile posts it), apps without a launcher icon in the app list, and opening
     the notification's own target, which Android withdraws with the notification.
+
+84. **A repeating project's day is one item.** dayGLANCE lets a project of repeating tasks stand
+    as one chip a day, or stay off the calendar, and since its #2593 says so in a `seriesGroups`
+    collection: a row per project and day with the title, colour, mode and the ids of the
+    occurrences it covers. The occurrences are still in `tasks`, so a launcher that ignored the
+    groups would list every one, and every missed one in Overdue.
+
+    `GroupedTasks.of` splits the tasks once per snapshot into the rows that stand on their own
+    and the chips, and each surface takes its share. Home's pill stands in for the Day Dial's,
+    so it has a chip for both modes; SCHED, the month grid and the week strip have the
+    `summary` ones only. Overdue, the Done ring and stat, and everything else that lists or
+    counts a day's tasks take the rows. Goals and Projects still take every task, and so does
+    search: an occurrence can be looked up by name.
+
+    The title and colour are drawn as sent, not looked up on the project. The count comes from
+    the task rows, not the group's `done` and `total`, so a tick shows at once, before dayGLANCE
+    has answered. For the same reason an occurrence given a time from the launcher leaves its
+    chip at once and is an ordinary row.
+
+    In the pill the title gives way and the count never does. A finished group is dimmed and
+    comes after the open ones, as other all-day items do. A tap opens the day's tasks to tick
+    in place (`SeriesList`), over the same COMPLETE and UNCOMPLETE writes as any task.
+
+    SCHED draws a group as a card like its other all-day items, with the count where they have
+    their button, right under the date and above the deadlines. SCHED's filter options are
+    unchanged: the card counts only the rows the filter lets through, as dayGLANCE's chip does,
+    and is left out when none pass.
+
+    The collection is the first optional one (`GlanceApp.optional`). Any other that cannot be
+    read means no live data from the app; this one missing means an older dayGLANCE and no
+    groups, and the launcher draws exactly what it did before. A mode this build does not know
+    is skipped, so its tasks are drawn one by one rather than lost.
+
+    Not done: the Done ring counts tasks where dayGLANCE weighs them by minutes, and project
+    cards and goals count repeating occurrences, which dayGLANCE leaves out.

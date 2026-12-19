@@ -2,7 +2,11 @@ package app.glance.launcher.ui.planning
 
 import app.glance.launcher.data.Goal
 import app.glance.launcher.data.GoalStatus
+import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.Project
+import app.glance.launcher.data.SeriesChip
+import app.glance.launcher.data.SeriesGroup
+import app.glance.launcher.data.SeriesMode
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskColors
 import app.glance.launcher.data.TaskSource
@@ -94,6 +98,33 @@ class SchedAgendaTest {
         assertEquals(listOf(today.plusDays(1)), SchedAgenda.visible(days, showEmptyDays = false, today, todayHasRoutines = false).map { it.date })
         assertEquals(listOf(today, today.plusDays(1)), SchedAgenda.visible(days, showEmptyDays = false, today, todayHasRoutines = true).map { it.date })
         assertEquals(3, SchedAgenda.visible(days, showEmptyDays = true, today, todayHasRoutines = false).size)
+    }
+
+    private fun chip(project: String, date: LocalDate, vararg tasks: Task, mode: SeriesMode = SeriesMode.SUMMARY) =
+        SeriesChip(SeriesGroup("$project:$date", project, date, project, TaskColors.GREEN, mode, 0, tasks.size, tasks.map { it.id }), tasks.toList())
+
+    @Test
+    fun `a repeating project's chip is in its day, counts what the filters let through, and goes when nothing passes or all is done and hidden`() {
+        val herbs = chip("herbs", today, task("Water #garden", start = null, allDay = true, done = true), task("Prune", start = null, allDay = true))
+        val tidy = chip("tidy", today, task("Bed", start = null, allDay = true, done = true))
+        fun series(filters: SchedFilters = SchedFilters.NONE, hideCompleted: Boolean = false) =
+            SchedAgenda.days(emptyList(), SchedAgenda.window(today, 2), today, filters, hideCompleted, chips = listOf(herbs, tidy))
+        assertEquals(listOf(listOf("1/2", "1/1"), emptyList()), series().map { d -> d.series.map { it.count } })
+        assertEquals(listOf("herbs"), series(hideCompleted = true)[0].series.map { it.group.projectId })
+        assertEquals(listOf("1/1"), series(SchedFilters(tags = setOf("garden")))[0].series.map { it.count })
+        assertTrue(series(SchedFilters(tags = setOf("garden")), hideCompleted = true)[0].series.isEmpty())
+        assertTrue(series(SchedFilters(tags = setOf("other")))[0].series.isEmpty())
+        // A day with only a chip is not an empty day.
+        assertEquals(listOf(today), SchedAgenda.visible(series(), showEmptyDays = false, today, todayHasRoutines = false).map { it.date })
+    }
+
+    @Test
+    fun `missed occurrences of a grouped project are not overdue, one drawn task by task still is`() {
+        val missed = task("Water", date = today.minusDays(3), start = null, allDay = true)
+        val each = task("Stretch", date = today.minusDays(3), start = null, allDay = true)
+        val group = chip("herbs", today.minusDays(3), missed, mode = SeriesMode.HIDDEN).group
+        assertEquals(listOf("Stretch"), SchedAgenda.overdue(GroupedTasks.of(listOf(missed, each), listOf(group)).rows, today, today).map { it.task.title })
+        assertEquals(2, SchedAgenda.overdue(GroupedTasks.of(listOf(missed, each), emptyList()).rows, today, today).size)
     }
 
     @Test

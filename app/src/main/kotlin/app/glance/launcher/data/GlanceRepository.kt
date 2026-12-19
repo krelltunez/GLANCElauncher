@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface GlanceRepository {
     val tasks: StateFlow<List<Task>>
+    /**
+     * Repeating projects' days that dayGLANCE draws as one item, over ids in [tasks]; empty when
+     * there are none or the app sends none. [GroupedTasks.of] splits the rows by them.
+     */
+    val seriesGroups: StateFlow<List<SeriesGroup>>
     val goals: StateFlow<List<Goal>>
     val projects: StateFlow<List<Project>>
     val routines: StateFlow<List<Routine>>

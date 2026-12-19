@@ -10,6 +10,7 @@ import app.glance.daydial.DialFrame
 import app.glance.daydial.DialRoutine
 import app.glance.launcher.data.Frame
 import app.glance.launcher.data.Routine
+import app.glance.launcher.data.SeriesChip
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskDraft
 import app.glance.launcher.data.ThingEvent
@@ -92,6 +93,8 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
         get() = schedView.hidePastEvents
         set(value) = saveSchedView(schedView.copy(hidePastEvents = value))
     var schedFiltersOpen by mutableStateOf(false)
+    /** The repeating project's chip whose list of tasks is open ([app.glance.launcher.ui.common.SeriesList]). */
+    var seriesOpen by mutableStateOf<SeriesChip?>(null)
     var schedDaysShown by mutableStateOf(SchedAgenda.INITIAL_DAYS)
     var toast by mutableStateOf<String?>(null)
 
@@ -134,6 +137,7 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
         pinnedEditorOpen = false
         appMenuFor = null
         schedFiltersOpen = false
+        seriesOpen = null
         quickAdd = null
         searchQuery = ""
         searchActive = false
@@ -243,6 +247,15 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
 }
 
 // region mapping to the dial module
+
+/**
+ * A repeating project's day as one all-day item, for the pill: after the ordinary all-day items,
+ * as dayGLANCE's Day Dial lists it. Its tasks are ticked from its list, never the chip itself.
+ */
+fun SeriesChip.toDialBlock(): DialBlock = DialBlock(
+    id = group.id, title = group.title, startMin = 0, durationMin = 0, color = hexColor(group.colorHex),
+    completed = isDone, completable = false, isAllDay = true, movable = false, count = count,
+)
 
 /** All-day tasks map too (start 0, no duration); the dial keeps them off the ring and the pill shows them. */
 fun Task.toDialBlock(): DialBlock? {

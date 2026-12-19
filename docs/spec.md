@@ -59,7 +59,8 @@ the pager stays on the page it was showing when it does.
 | Phone | width < 600 dp | locked to portrait (D29) |
 
 **Overlays**, drawn over every page: the full-screen search, the app drawer, the pinned apps
-editor, Settings, notification history (D83), the SCHED filter sheet, and a toast. Back closes the top overlay, then
+editor, Settings, notification history (D83), the SCHED filter sheet, the tick list of a
+repeating project's day (D84), and a toast. Back closes the top overlay, then
 returns to Home.
 
 **Settings** opens with "Set as Home app", then groups (D74): Appearance (theme: system,
@@ -93,7 +94,8 @@ capped so the column beside it keeps at least 560 dp. The column, top to bottom:
 (the GLANCElauncher wordmark, each app's icon with its data-status badge, which opens that
 app, lock and settings glyphs; D44, D45, D82); the **All day & deadlines** pill (all-day items behind a
 calendar glyph, deadlines due within a week behind a calendar-clock glyph, as rose chips with
-"in 2d"); the **breakdown legend** in a fixed two-row order (Effort, Restore, Sleep, Focus;
+"in 2d"; a repeating project dayGLANCE draws as one chip a day, or keeps off the calendar, is
+one chip with its count, which opens a tick list, D84); the **breakdown legend** in a fixed two-row order (Effort, Restore, Sleep, Focus;
 Done, Routines, Frames, Unblocked, dashes for missing data) (D18, D21); the **week strip**,
 seven day cells from today on the in-app month-cell metrics (tap shows the day on the dial,
 long-press opens it in dayGLANCE); the **lastGLANCE cards**, Chores and People side by side
@@ -173,11 +175,11 @@ the writes the repository offers (complete, schedule, postpone, log).
 
 **dayGLANCE's page**: the month grid on the in-app cell metrics (bands in lanes, calendar
 events capped darker, diamonds for deadlines, a +N badge), with the selected day feeding the
-agenda; the agenda, a direct port of SCHED (`SchedView.jsx`, `SchedTaskCard.jsx`,
+agenda (a grouped project's day is one mark, D84); the agenda, a direct port of SCHED (`SchedView.jsx`, `SchedTaskCard.jsx`,
 `SchedDayExtras.jsx`, `SchedFilterPopup.jsx`) with its rules as pure, tested functions (D24):
 the rolling 14-day window from the selected day, the Overdue section, deadline cards, today's
-routine pills, the uniform two-line card, the filter sheet, whose selections are remembered
-(D61); then Goals (rings with per-project bars, soonest target date first, D67) and Projects
+routine pills, the uniform two-line card, one card for a grouped project's day right under the
+date (D84), the filter sheet, whose selections are remembered (D61); then Goals (rings with per-project bars, soonest target date first, D67) and Projects
 (cards with progress). The "+" is orange and opens the one-line task sheet at once (through
 the search parser).
 
@@ -316,7 +318,8 @@ second snapshot builder in JS, `launcherSnapshot`, pushed to the native shared s
 same trigger as the widget snapshot (every data change while the app runs). Its shape is the
 launcher's models, not the widgets': dayGLANCE tasks with id, title, date, start, duration,
 all-day, completed and completed-at, colour, priority, notes, project id, deadline, source and
-energy; goals; projects; routines with completion dates; frames with their weekdays; the day
+energy; the repeating projects' days it draws as one item (`seriesGroups`, D84, which an older
+dayGLANCE does not serve); goals; projects; routines with completion dates; frames with their weekdays; the day
 shape (awake window, sun times, 24-hour setting). lastGLANCE: chores with category, cadence,
 last done, icon name and season; people with circle, cadence, last interaction and channel,
 reciprocity and their dates; and, in its meta row, a year of chore completions a day for the

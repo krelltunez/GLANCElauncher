@@ -11,6 +11,8 @@ import app.glance.launcher.data.GoalStatus
 import app.glance.launcher.data.Person
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.Routine
+import app.glance.launcher.data.SeriesGroup
+import app.glance.launcher.data.SeriesMode
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskColors
 import app.glance.launcher.data.TaskSource
@@ -90,6 +92,8 @@ data class DayGlanceSnapshot(
     /** Client ids carried by the rows the launcher created, the other way a write shows as landed. */
     val createdClientIds: Set<String>,
     val meta: AppMeta = AppMeta.EMPTY,
+    /** Repeating projects' days that stand as one item; empty from a dayGLANCE that sends none. */
+    val seriesGroups: List<SeriesGroup> = emptyList(),
 ) {
     val reflected: Set<String> get() = handledWrites.mapTo(HashSet()) { it.clientId } + createdClientIds
 }
@@ -132,6 +136,7 @@ object SnapshotParser {
             handledWrites = handledWrites(meta),
             createdClientIds = rows.objects("tasks").mapNotNullTo(HashSet()) { it.str("clientId") },
             meta = appMeta(meta),
+            seriesGroups = rows.objects("seriesGroups").mapNotNull { seriesGroup(it) },
         )
     }
 
@@ -181,6 +186,24 @@ object SnapshotParser {
             deadline = date(o.str("deadline")),
             source = if (o.str("source") == "calendar") TaskSource.CALENDAR else TaskSource.DAYGLANCE,
             energy = o.str("energy"),
+        )
+    }
+
+    /** A row with a mode this build does not know is skipped, so its tasks are drawn one by one. */
+    private fun seriesGroup(o: JSONObject): SeriesGroup? {
+        val id = o.str("id") ?: return null
+        val date = date(o.str("date")) ?: return null
+        val mode = when (o.str("mode")) {
+            "summary" -> SeriesMode.SUMMARY
+            "hidden" -> SeriesMode.HIDDEN
+            else -> return null
+        }
+        val ids = o.optJSONArray("taskIds") ?: return null
+        return SeriesGroup(
+            id = id, projectId = o.str("projectId") ?: id.substringBeforeLast(':'), date = date,
+            title = o.str("title") ?: "", colorHex = o.str("colorHex") ?: TaskColors.BLUE, mode = mode,
+            done = o.optInt("done", 0), total = o.optInt("total", ids.length()),
+            taskIds = List(ids.length()) { ids.optString(it) },
         )
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.di.AppGraph
 import app.glance.launcher.ui.common.AppMenu
+import app.glance.launcher.ui.common.SeriesList
 import app.glance.launcher.ui.common.NotificationDotsProvider
 import app.glance.launcher.ui.dock.Dock
 import app.glance.launcher.ui.drawer.AppDrawer
@@ -107,7 +108,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             // system played its back-to-home animation over Home itself.
             BackHandler {
                 when {
-                    controller.drawerOpen || controller.settingsOpen || controller.diagnosticsOpen || controller.notificationHistoryOpen || controller.searchActive || controller.pinnedEditorOpen || controller.appMenuFor != null || controller.schedFiltersOpen || controller.quickAdd != null -> controller.closeOverlays()
+                    controller.drawerOpen || controller.settingsOpen || controller.diagnosticsOpen || controller.notificationHistoryOpen || controller.searchActive || controller.pinnedEditorOpen || controller.appMenuFor != null || controller.schedFiltersOpen || controller.seriesOpen != null || controller.quickAdd != null -> controller.closeOverlays()
                     pager.currentPage != PlanningPages.HOME -> scope.launch { pager.animateScrollToPage(PlanningPages.HOME) }
                 }
             }
@@ -140,6 +141,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
                 if (controller.diagnosticsOpen) DiagnosticsSheet(controller, Modifier.fillMaxSize())
                 if (controller.notificationHistoryOpen) NotificationHistoryScreen(controller, Modifier.fillMaxSize())
                 if (controller.schedFiltersOpen) SchedFilterSheet(controller, Modifier.fillMaxSize())
+                controller.seriesOpen?.let { SeriesList(controller, it, Modifier.fillMaxSize()) }
                 controller.appMenuFor?.let { pin -> AppMenu(controller, pin, onDismiss = { controller.appMenuFor = null }) }
 
                 val toast = controller.toast

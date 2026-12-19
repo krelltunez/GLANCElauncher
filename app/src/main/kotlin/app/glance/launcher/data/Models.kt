@@ -1,5 +1,6 @@
 package app.glance.launcher.data
 
+import app.glance.daydial.titleWithoutTags
 import java.time.Instant
 import java.time.LocalDate
 
@@ -29,13 +30,13 @@ data class Task(
     /** dayGLANCE's energy axis: "effort" (default) or "restore". */
     val energy: String? = null,
 ) {
-    val isRestore: Boolean get() = energy == "restore" || (energy == null && RESTORE_WORDS.any { w -> cleanTitle.lowercase().split(' ', ':').contains(w) })
+    val isRestore: Boolean get() = energy == "restore" || (energy == null && RESTORE_WORDS.any { w -> title.lowercase().split(' ', ':').contains(w) })
     val isScheduled: Boolean get() = date != null && (startMin != null || isAllDay)
     val completable: Boolean get() = source != TaskSource.CALENDAR
     val tags: List<String>
         get() = Regex("(?<=^|\\s)#([\\p{L}\\p{N}_/-]+)").findAll(title).map { it.groupValues[1].lowercase() }.toList()
-    val cleanTitle: String
-        get() = title.replace(Regex("(?<=^|\\s)#[\\p{L}\\p{N}_/-]+"), "").replace(Regex("\\s{2,}"), " ").trim()
+    /** [title] as it is shown: no tags and no [[wikilinks]]. */
+    val cleanTitle: String get() = titleWithoutTags(title)
 }
 
 /** Restore keywords, a short cut of dayGLANCE's energy-axis list, used when a task has no explicit energy. */

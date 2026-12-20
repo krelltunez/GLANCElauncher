@@ -1061,8 +1061,8 @@ entries by number, so the numbers never change. Files and pull requests named "i
 
 88. **The lifeGLANCE page: the year view.** Decision 87's proposals, built as far as Design A's
     year: lifeGLANCE's side, the page with its cards, the dial and capture. Stepping through
-    chapters, the portrait and phone layouts and Design B wait until the year has been used on
-    the tablet.
+    chapters (since built, decision 91), the portrait and phone layouts (decision 89) and Design B
+    waited until the year had been used on the tablet.
 
     The page is the first to the right of Home, which revises decisions 17 and 80, and is there
     only while lifeGLANCE's data can be read (or under the screenshot demo). Never opened, the
@@ -1131,3 +1131,31 @@ entries by number, so the numbers never change. Files and pull requests named "i
     whole row fits. Where it does not, the icons move to the start in its place and the lock and
     Settings stay at the end. It goes by the room, not by the device: a wide phone or one with
     fewer of the apps keeps the name.
+
+91. **The Life Dial steps through chapters.** Two arrows in the hub, either side of the year's line,
+    go from the year to the chapter begun last, then further back, and round to the year again. The
+    other arrow goes the other way. Chapters not begun yet come after the oldest, so forward from
+    the year is the next to come. The page goes back to the year when it is left, and Back still
+    goes Home.
+
+    In a chapter's view the ring is that chapter, first day to last, with a wider gap at the top
+    since it does not come round again. One nobody has ended runs a little past today, thinning
+    out, with the needle at eleven o'clock (decision 87), and never less than four weeks; one with
+    an end set runs to it. A chapter that is over has no needle. It has the outer lane, and the
+    chapters that ran beside it are narrower and quieter inside.
+
+    The ring counts in whatever fits its length: days up to five weeks, weeks and months up to
+    fifteen months, then months with a name every quarter or half year, and years from about six
+    and a half. Where months are named, January has the year's number. A milestone known by its
+    month is an arc while that is long enough to see as one, and a dot after. One known by its year
+    is an arc over the year, on a ring of two years or more. A yearly milestone is marked in each
+    of its years, as lifeGLANCE has it.
+
+    The hub says the ages it spans, the chapter's name, its dates by the month (lifeGLANCE does not
+    say how exact they are) and its length. A touch there opens the chapter in lifeGLANCE, and a
+    touched milestone shows in the hub as on the year. The cards are always about today, so they
+    stay as they are. `YearGeometry` became `LifeGeometry` and works on a `Ring`, the year or a
+    chapter, so both are drawn and touched by the same code.
+
+    On a phone the hub's text follows the system's text size only to 115%: past that it ran into
+    the ring, in either view.

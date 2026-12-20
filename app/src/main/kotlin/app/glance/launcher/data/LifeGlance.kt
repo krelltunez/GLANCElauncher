@@ -125,6 +125,36 @@ object LifeGlance {
         ).joinToString(" ")
     }
 
+    /**
+     * A chapter's dates, by the month: lifeGLANCE does not say how exact they are. "Since November
+     * 2020", "September 1996 to December 1999", "May to August 2026", and "From March 2027" for one not begun.
+     */
+    fun chapterDates(c: Chapter, today: LocalDate, locale: Locale = Locale.getDefault()): String {
+        fun month(d: LocalDate) = dateText(d, Precision.MONTH, locale)
+        return when {
+            c.end == null -> (if (c.start.isAfter(today)) "From " else "Since ") + month(c.start)
+            YearMonth.from(c.start) == YearMonth.from(c.end) -> month(c.start)
+            c.start.year == c.end.year -> "${c.start.format(DateTimeFormatter.ofPattern("LLLL", locale))} to ${month(c.end)}"
+            else -> "${month(c.start)} to ${month(c.end)}"
+        }
+    }
+
+    /** How long a chapter was, or has been: "3 years 3 months", "2 years so far", "Begins in 3 months". */
+    fun chapterLength(c: Chapter, today: LocalDate): String = when {
+        c.start.isAfter(today) -> "Begins " + relative(Milestone(c.id, c.title, c.start), today)
+        c.end != null && c.end.isBefore(today) -> runningLength(c.start, c.end.plusDays(1))
+        c.start == today -> "Since today"
+        c.end != null -> runningLength(c.start, today) + " so far"
+        else -> runningLength(c.start, today)
+    }
+
+    /** How old the user was through a chapter, to today in one that is running: "Ages 46 to 52", "Age 52". */
+    fun chapterAges(birth: LocalDate?, c: Chapter, today: LocalDate): String? {
+        val from = age(birth, c.start) ?: return null
+        val to = age(birth, c.end ?: maxOf(today, c.start)) ?: return null
+        return if (from == to) "Age $from" else "Ages $from to $to"
+    }
+
     /** Whole days after [today] before the year is out: 0 on December 31. */
     fun daysLeftInYear(today: LocalDate): Int = today.lengthOfYear() - today.dayOfYear
 

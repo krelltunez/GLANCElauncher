@@ -141,4 +141,26 @@ class LifeGlanceTest {
             if (day.month != java.time.Month.FEBRUARY || day.dayOfMonth != 29) assertEquals(true, LifeGlance.onThisDay(d, day).size >= 2, "$day")
         }
     }
+
+    @Test
+    fun `a chapter says its dates by the month, its length and the ages it spans`() {
+        val now = LocalDate.of(2026, 12, 20)
+        val birth = LocalDate.of(1974, 9, 14)
+        fun of(start: String, end: String? = null): List<String?> {
+            val c = Chapter("c", "c", LocalDate.parse(start), end?.let { LocalDate.parse(it) })
+            return listOf(LifeGlance.chapterDates(c, now, java.util.Locale.US), LifeGlance.chapterLength(c, now), LifeGlance.chapterAges(birth, c, now))
+        }
+        assertEquals(listOf("Since November 2020", "6 years 1 month", "Ages 46 to 52"), of("2020-11-08"))
+        assertEquals(listOf("September 1996 to December 1999", "3 years 3 months", "Ages 21 to 25"), of("1996-09-01", "1999-12-15"))
+        // It counts its last day, so a whole month is one.
+        assertEquals(listOf("May 2026", "1 month", "Age 51"), of("2026-05-01", "2026-05-31"))
+        assertEquals("May to August 2026", of("2026-05-04", "2026-08-24")[0])
+        // Running to an end already set, begun today, and not begun.
+        assertEquals(listOf("December 2024 to March 2027", "2 years so far", "Ages 50 to 52"), of("2024-12-20", "2027-03-12"))
+        assertEquals(listOf("Since December 2026", "Since today", "Age 52"), of("2026-12-20"))
+        assertEquals(listOf("From March 2027", "Begins in 2 months", "Age 52"), of("2027-03-01"))
+        // No birth date, or a chapter older than the user.
+        assertEquals(null, LifeGlance.chapterAges(null, Chapter("c", "c", now), now))
+        assertEquals(null, of("1960-01-01", "1980-01-01")[2])
+    }
 }

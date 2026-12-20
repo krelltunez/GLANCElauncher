@@ -43,6 +43,8 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
     var dialDate by mutableStateOf(today)
     var planningMonth by mutableStateOf(today.withDayOfMonth(1))
     var planningSelectedDay by mutableStateOf(today)
+    /** The chapter lifeGLANCE's dial shows, or null for the year, which it goes back to when its page is left. */
+    var lifeChapter by mutableStateOf<String?>(null)
 
     var searchQuery by mutableStateOf("")
     /** The full-screen search is open (the bar on Home is only its trigger). */

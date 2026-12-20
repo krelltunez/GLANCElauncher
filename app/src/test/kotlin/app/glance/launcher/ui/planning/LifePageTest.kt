@@ -39,9 +39,15 @@ class LifePageTest {
             today,
         )
         assertEquals(
-            listOf(Triple("day", "December 1, 2026", "19 days ago"), Triple("month", "May 2026", "7 months ago")),
+            listOf(Triple("day", "December 1, 2026", "19 days ago"), Triple("month", "May 2026", "7 months ago"), Triple("year", "2026", "this year")),
             state.milestones.map { Triple(it.id, it.dateText, it.distance) },
         )
+    }
+
+    @Test
+    fun `a chapter carries what its own view says`() {
+        val c = lifeDialState(LifeGlanceData(birthDate = LocalDate.of(1974, 9, 14), chapters = listOf(Chapter("c", "The coast years", LocalDate.of(2020, 11, 8)))), today).chapters.single()
+        assertEquals(listOf("AGES 46 TO 52", "Since November 2020", "6 years 1 month"), listOf(c.ages, c.dates, c.length))
     }
 
     private fun rows(day: Int, ahead: Int, behind: Int) = LifeRows(day, ahead, behind)

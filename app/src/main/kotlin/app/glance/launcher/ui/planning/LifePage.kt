@@ -60,6 +60,7 @@ import app.glance.lifedial.LifeDial
 import app.glance.lifedial.LifeDialChapter
 import app.glance.lifedial.LifeDialHub
 import app.glance.lifedial.LifeDialMilestone
+import app.glance.lifedial.LifeDialPrecision
 import app.glance.lifedial.LifeDialState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -90,7 +91,7 @@ internal fun LifePage(controller: LauncherController, modifier: Modifier) {
                 // On a narrower tablet the column begins under the page indicator, and ends above it.
                 val underPill = 12.dp + dialSide + 16.dp < maxWidth / 2 + PillHalfWidth
                 Row(Modifier.fillMaxSize().then(bottomPad).padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
-                    LifeDialPanel(d, today, Modifier.fillMaxHeight().width(dialSide))
+                    LifeDialPanel(d, controller, Modifier.fillMaxHeight().width(dialSide))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         PlanningHeader(GlanceApp.LIFEGLANCE, controller)
@@ -104,13 +105,13 @@ internal fun LifePage(controller: LauncherController, modifier: Modifier) {
             } else if (!landscape && !compact && maxHeight >= MIN_PORTRAIT) {
                 Column(Modifier.fillMaxSize().then(bottomPad).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp + PillClearance)) {
                     PlanningHeader(GlanceApp.LIFEGLANCE, controller)
-                    DialOverCards(d, today, Modifier.weight(1f).fillMaxWidth())
+                    DialOverCards(d, controller, Modifier.weight(1f).fillMaxWidth())
                 }
             } else {
                 val config = LocalConfiguration.current
                 val side: Dp = minOf(config.screenWidthDp.dp - 32.dp, config.screenHeightDp.dp * 0.62f)
                 OneColumn(GlanceApp.LIFEGLANCE, controller, compact, rememberScrollState()) {
-                    LifeDialPanel(d, today, Modifier.fillMaxWidth().height(side))
+                    LifeDialPanel(d, controller, Modifier.fillMaxWidth().height(side))
                     Spacer(Modifier.height(16.dp))
                     LifeCards(d, today, LifeRows(Int.MAX_VALUE, COMING_UP, RECENTLY))
                     Spacer(Modifier.height(PillClearance))
@@ -154,7 +155,8 @@ private fun FittedColumn(d: LifeGlanceData, today: LocalDate, room: Int) {
  * usual in height the dial cannot use.
  */
 @Composable
-private fun DialOverCards(d: LifeGlanceData, today: LocalDate, modifier: Modifier) {
+private fun DialOverCards(d: LifeGlanceData, controller: LauncherController, modifier: Modifier) {
+    val today = controller.today
     val all = remember(d, today) { LifeRows.all(d, today) }
     SubcomposeLayout(modifier) { constraints ->
         val w = constraints.maxWidth
@@ -196,7 +198,7 @@ private fun DialOverCards(d: LifeGlanceData, today: LocalDate, modifier: Modifie
             content to height
         }
         val dialHeight = (h - gap - cardsHeight).coerceAtLeast(0)
-        val dial = subcompose("dial") { LifeDialPanel(d, today, Modifier.fillMaxSize()) }.map { it.measure(Constraints.fixed(w, dialHeight)) }
+        val dial = subcompose("dial") { LifeDialPanel(d, controller, Modifier.fillMaxSize()) }.map { it.measure(Constraints.fixed(w, dialHeight)) }
         val row = subcompose("cards", cards).map { it.measure(Constraints.fixedWidth(w)) }
         layout(w, h) {
             dial.forEach { it.place(0, 0) }
@@ -209,32 +211,46 @@ private fun DialOverCards(d: LifeGlanceData, today: LocalDate, modifier: Modifie
 private const val DIAL_SHARE = 0.8f
 
 @Composable
-private fun LifeDialPanel(d: LifeGlanceData, today: LocalDate, modifier: Modifier) {
+private fun LifeDialPanel(d: LifeGlanceData, controller: LauncherController, modifier: Modifier) {
+    val today = controller.today
     val context = LocalContext.current
     val state = remember(d, today) { lifeDialState(d, today) }
     Box(modifier.clip(RoundedCornerShape(20.dp)).background(DialColors.Face), contentAlignment = Alignment.Center) {
         LifeDial(
             state, Modifier.fillMaxSize().padding(6.dp), DayDialTypography(serif = LoraFamily),
+            chapterId = controller.lifeChapter,
+            onView = { controller.lifeChapter = it },
             onMilestoneOpen = { GlanceIntents.openMilestone(context, it) },
             onChapterTap = { GlanceIntents.openChapter(context, it) },
         )
     }
 }
 
-/** The launcher's data as the dial takes it. A milestone dated by its year has no place on a ring of one year. */
+/** The launcher's data as the dial takes it: all of it, since a chapter's view goes back as far as the chapter. */
 internal fun lifeDialState(d: LifeGlanceData, today: LocalDate): LifeDialState {
     val current = LifeGlance.currentChapter(d.chapters, today)
     val age = LifeGlance.age(d.birthDate, today)
     return LifeDialState(
         today = today,
-        chapters = d.chapters.map { LifeDialChapter(it.id, it.title, it.start, it.end, hexColor(it.colorHex)) },
-        milestones = d.milestones.filter { it.precision != Precision.YEAR }
-            .map {
-                LifeDialMilestone(
-                    it.id, it.title, it.date, wholeMonth = it.precision == Precision.MONTH, hexColor(it.colorHex),
-                    dateText = LifeGlance.dateText(it), distance = LifeGlance.relative(it, today),
-                )
-            },
+        chapters = d.chapters.map {
+            LifeDialChapter(
+                it.id, it.title, it.start, it.end, hexColor(it.colorHex),
+                ages = LifeGlance.chapterAges(d.birthDate, it, today)?.uppercase(Locale.getDefault()),
+                dates = LifeGlance.chapterDates(it, today),
+                length = LifeGlance.chapterLength(it, today),
+            )
+        },
+        milestones = d.milestones.map {
+            LifeDialMilestone(
+                it.id, it.title, it.date,
+                when (it.precision) {
+                    Precision.DAY -> LifeDialPrecision.DAY
+                    Precision.MONTH -> LifeDialPrecision.MONTH
+                    Precision.YEAR -> LifeDialPrecision.YEAR
+                },
+                hexColor(it.colorHex), dateText = LifeGlance.dateText(it), distance = LifeGlance.relative(it, today),
+            )
+        },
         hub = LifeDialHub(
             age = age?.let { if (it == 1) "1 YEAR OLD" else "$it YEARS OLD" },
             date = monthAndDay(today),

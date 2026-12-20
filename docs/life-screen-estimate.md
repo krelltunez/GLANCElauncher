@@ -2,20 +2,17 @@
 
 December 18, 2026. The answer to [LIFE_SCREEN_SPEC.md](LIFE_SCREEN_SPEC.md), from reading lifeGLANCE
 5.3.0 and this launcher at decision 86. The proposals are decision 87 in
-[decisions.md](decisions.md). Pieces 1, 2, 3, 4, 6 and 9 have since been built, as decisions 88
-and 89. Apart from the next section, the rest of this page is as it was written before that.
+[decisions.md](decisions.md). Design A (pieces 1 to 6) and the search chip (piece 9) have since been
+built, as decisions 88, 89 and 91. Apart from the next section, the rest of this page is as it was
+written before that.
 
 ## What's left
 
 As of December 20, 2026.
 
-To build:
-- Chapter cycling (piece 5): the hub's arrows step from the year through the chapters, latest
-  first. Each fills the ring from its start to its end, or a little past today, with its own
-  milestones, its dates and the user's ages.
-
 To decide:
-- Whether a chapter's band, touched, shows in the hub first, as a milestone does.
+- Whether a chapter's band, touched, goes to that chapter's view rather than opening lifeGLANCE.
+- Whether a yearly milestone is marked in every year of a long chapter, as now, or only its first.
 - Whether Design B (pieces 7 and 8) is still wanted now that Design A is in use. Two of its ideas
   would fit this page without it: the next birthday, and "A year ago".
 
@@ -28,8 +25,6 @@ Later, not planned:
 - The "weeks of your life" grid, as a card.
 - A background run in lifeGLANCE, so the launcher sees changes from other devices before the app
   is next opened.
-
-Known: on a phone with larger text and several chapters, the ends of the hub's lines touch the ring.
 
 ## What lifeGLANCE has today
 

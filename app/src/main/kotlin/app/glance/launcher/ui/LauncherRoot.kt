@@ -100,7 +100,9 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             }
             // A planning page settled in front: its app may want asking for fresher data (planningShown).
             LaunchedEffect(pager.settledPage, apps, foregroundCount) {
-                PlanningPages.appAt(pager.settledPage, apps)?.let { controller.repository.planningShown(it) }
+                val app = PlanningPages.appAt(pager.settledPage, apps)
+                app?.let { controller.repository.planningShown(it) }
+                if (app != GlanceApp.LIFEGLANCE) controller.lifeChapter = null
             }
             // Back with an overlay closes it; back on any other page returns Home. On Home it does
             // nothing: the launcher is the bottom of the back stack, and handing the gesture to the

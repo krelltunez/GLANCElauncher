@@ -4,13 +4,29 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 
-/** A stretch of the user's life. A null [end] is ongoing; a set one is its last day, and can be ahead. */
+/**
+ * A stretch of the user's life. A null [end] is ongoing; a set one is its last day, and can be
+ * ahead. The rest is what the hub says in the chapter's own view, in the host's words: "AGES 46 TO
+ * 52", "Since November 2020", "6 years 1 month".
+ */
 @Immutable
-data class LifeDialChapter(val id: String, val title: String, val start: LocalDate, val end: LocalDate?, val color: Color)
+data class LifeDialChapter(
+    val id: String,
+    val title: String,
+    val start: LocalDate,
+    val end: LocalDate?,
+    val color: Color,
+    val ages: String? = null,
+    val dates: String = "",
+    val length: String = "",
+)
+
+/** How much of a milestone's date is meant. */
+enum class LifeDialPrecision { DAY, MONTH, YEAR }
 
 /**
- * A moment on the ring. [wholeMonth] is one dated by its month alone, which the ring draws across
- * the month. [dateText] and [distance] are what the hub says of it once touched, in the host's
+ * A moment on the ring. One dated by its month alone is drawn across the month, and one by its year
+ * across the year, on a ring long enough to have years. [dateText] and [distance] are what the hub says of it once touched, in the host's
  * words: "November 29, 2026", "19 days ago".
  */
 @Immutable
@@ -18,7 +34,7 @@ data class LifeDialMilestone(
     val id: String,
     val title: String,
     val date: LocalDate,
-    val wholeMonth: Boolean,
+    val precision: LifeDialPrecision,
     val color: Color,
     val dateText: String = "",
     val distance: String = "",
@@ -37,14 +53,13 @@ data class LifeDialHub(
     val chapterLength: String? = null,
     /** "74 days left in the year". */
     val footer: String? = null,
-    /** Under a touched milestone, which a tap on the hub opens: "Open in lifeGLANCE". */
+    /** Under a touched milestone, or a chapter in its own view, which a tap on the hub opens: "Open in lifeGLANCE". */
     val openLabel: String? = null,
 )
 
 /**
- * Everything the Life Dial draws. The year is [today]'s; chapters and milestones that do not touch
- * it are ignored, so the host may pass all it has. A milestone dated by its year alone has no
- * place on the ring, and the host leaves it out.
+ * Everything the Life Dial draws. The year is [today]'s. The host passes all the chapters and
+ * milestones it has: those that do not touch the ring in view are left off it.
  */
 @Immutable
 data class LifeDialState(

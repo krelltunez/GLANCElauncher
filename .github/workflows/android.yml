@@ -40,7 +40,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build and unit-test
-        run: ./gradlew --stacktrace :daydial:test :app:test :app:assembleDebug
+        run: ./gradlew --stacktrace :daydial:test :lifedial:test :app:test :app:assembleDebug
 
       - name: Upload test reports
         if: failure()
@@ -50,4 +50,5 @@ jobs:
           path: |
             app/build/reports/tests/
             daydial/build/reports/tests/
+            lifedial/build/reports/tests/
           if-no-files-found: ignore

@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
@@ -504,12 +505,47 @@ fun rememberNowMinute(): Int {
 
 @Composable
 private fun HomeHeader(controller: LauncherController) {
+    HeaderRow(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        name = { LauncherWordmark(size = 20.dp) },
+        apps = { HeaderApps(controller) },
+        controls = { HeaderControls(controller) },
+    )
+}
+
+/**
+ * The name at the start, the app icons and the controls at the end. Where the three do not fit
+ * (a narrow phone with every app installed, or larger text) the name is left out and the icons
+ * take its place at the start: the controls never give way, since the Settings button is the
+ * only way into Settings.
+ */
+@Composable
+private fun HeaderRow(modifier: Modifier, name: @Composable () -> Unit, apps: @Composable () -> Unit, controls: @Composable () -> Unit) {
+    Layout(contents = listOf(name, apps, controls), modifier = modifier) { (nameParts, appParts, controlParts), constraints ->
+        val loose = Constraints()
+        val title = nameParts.single().measure(loose)
+        val icons = appParts.single().measure(loose)
+        val buttons = controlParts.single().measure(loose)
+        val width = constraints.maxWidth
+        // A hair is gap enough: each icon has 4 dp of its own space around it.
+        val named = title.width + 1.dp.roundToPx() + icons.width + buttons.width <= width
+        val height = maxOf(if (named) title.height else 0, icons.height, buttons.height)
+        fun Placeable.middle() = (height - this.height) / 2
+        layout(width, height) {
+            if (named) title.placeRelative(0, title.middle())
+            icons.placeRelative(if (named) width - buttons.width - icons.width else 0, icons.middle())
+            buttons.placeRelative(width - buttons.width, buttons.middle())
+        }
+    }
+}
+
+/** One tap into each app. */
+@Composable
+private fun HeaderApps(controller: LauncherController) {
     val c = GlanceTheme.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        LauncherWordmark(size = 20.dp)
-        val availability by controller.repository.availability.collectAsState()
-        Spacer(Modifier.weight(1f))
-        // One tap into each app, by its own launcher icon; an app that is not installed has none.
+    val availability by controller.repository.availability.collectAsState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // By the app's own launcher icon; an app that is not installed has none.
         // (For a release the icons went to the app's planning page instead, D80; a swipe and the
         // page dots do that, and opening the app is what an app's icon is for, D82.) The icon
         // carries the app's data status: an amber dot once its data is stale (or demo), which
@@ -526,10 +562,13 @@ private fun HomeHeader(controller: LauncherController) {
                     GlanceApp.DAYGLANCE -> GlanceIntents.launchDayGlance(context)
                     GlanceApp.LASTGLANCE -> GlanceIntents.launchLastGlance(context)
                     GlanceApp.THINGGLANCE -> GlanceIntents.launchThingGlance(context)
+                    GlanceApp.LIFEGLANCE -> GlanceIntents.launchLifeGlance(context)
                 }
             }
             // The screenshot demo hides the badge: a clean header (Settings says it is on).
-            val word = if (availability.demoForced) null else appStatusWord(availability.freshness(app), now, app.staleAfter)
+            // lifeGLANCE without its data shows nothing here, so there is no demo to warn of.
+            val quiet = availability.demoForced || (app == GlanceApp.LIFEGLANCE && !availability.lifeGlanceShown)
+            val word = if (quiet) null else appStatusWord(availability.freshness(app), now, app.staleAfter)
             Box(
                 Modifier
                     .size(34.dp)
@@ -551,7 +590,14 @@ private fun HomeHeader(controller: LauncherController) {
             }
             Spacer(Modifier.width(2.dp))
         }
-        Spacer(Modifier.width(2.dp))
+    }
+}
+
+/** The dial's lock and the Settings button. */
+@Composable
+private fun HeaderControls(controller: LauncherController) {
+    val c = GlanceTheme.colors
+    Row(Modifier.padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         val locked by controller.graph.prefs.dialLocked.collectAsState()
         Icon(
             if (locked) DialGlyphs.Lock else DialGlyphs.Unlock,

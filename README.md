@@ -44,10 +44,15 @@ portrait.
   agenda from its SCHED view, and goals and projects with their progress; lastGLANCE's has pinned
   and due chores, upcoming birthdays and anniversaries, and people to reach out to. Taps open the
   matching screen in the app.
+- **Your life, a swipe the other way.** With lifeGLANCE installed, the page right of Home draws the
+  year as a dial, with your chapters around it and your milestones on its edge, beside what
+  happened on this day, what is coming up and what was recent. Arrows on the dial step back
+  through your chapters, one at a time, and a return arrow goes back to the year.
 - **Search and quick capture.** One search for apps, app shortcuts, Settings pages, contacts (if
   you allow it), your dayGLANCE tasks, projects and goals, and your lastGLANCE chores and people.
   It also does sums and ends with a web search. Typing a task in dayGLANCE's quick-add grammar
   ("dentist friday 3pm 30m") adds it to dayGLANCE; start with `lg ` to add or log in lastGLANCE.
+  With lifeGLANCE the chip has a third stop, for a milestone ("moved to the coast, june 2019").
 - **Voice search.** The mic types what you say into search, recognised on the device. Simple
   commands ("open Spotify", "set a timer for 10 minutes", "remind me to call the plumber
   tomorrow") run on their own when nothing is in doubt. A long press opens dayGLANCE's own
@@ -154,6 +159,8 @@ Privacy policy: https://glance-apps.com/glancelauncher/privacy
 - [docs/spec.md](docs/spec.md): the launcher as built, and how it reads and writes the apps' data.
 - [docs/decisions.md](docs/decisions.md): the numbered decision log behind it.
 - [docs/building.md](docs/building.md): building, installing and testing from source.
+- [docs/LIFE_SCREEN_SPEC.md](docs/LIFE_SCREEN_SPEC.md): the spec for the lifeGLANCE page, with its
+  [estimate](docs/life-screen-estimate.md). The year view is built.
 
 ## Support
 

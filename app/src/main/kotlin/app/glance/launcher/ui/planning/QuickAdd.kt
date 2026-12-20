@@ -98,6 +98,8 @@ fun QuickAddButton(app: GlanceApp, controller: LauncherController, onPick: (Quic
             val t = thingColors()
             AddButton(t.accent, GlanceIcons.Plus, "Add a thing", modifier, tint = t.accentInk) { GlanceIntents.addThing(context) }
         }
+        // A quiet page: a milestone goes in through the search bar's lifeGLANCE chip (D88).
+        GlanceApp.LIFEGLANCE -> {}
     }
 }
 

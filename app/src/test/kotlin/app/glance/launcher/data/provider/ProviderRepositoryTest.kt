@@ -463,4 +463,84 @@ class ProviderRepositoryTest {
         assertNull(SnapshotCache.decode(null))
         assertNull(SnapshotCache.decode("not json"))
     }
+
+    private fun lifeRows(milestones: List<String> = emptyList(), handled: List<String> = emptyList()) = mapOf(
+        "meta" to listOf("""{"version":1,"updatedAt":"2026-10-01T10:00:00.000Z","birthDate":"1974-09-13","handledWrites":[${handled.joinToString(",") { """{"clientId":"$it","action":"CREATE"}""" }}],"checkedAt":"2026-10-01T10:00:00.000Z","syncedAt":null}"""),
+        "milestones" to milestones, "chapters" to emptyList(),
+        "categories" to listOf("""{"id":"personal","label":"Personal","color":"#123456"}"""),
+    )
+    private val life = GlanceApp.LIFEGLANCE
+    private val sentence = app.glance.launcher.data.MilestoneDraft("Moved", LocalDate.of(2019, 6, 15), app.glance.launcher.data.Precision.MONTH)
+
+    @Test
+    fun `lifeGLANCE is nothing until it has shared something, and is never demo`() = runBlocking {
+        val r = repo()
+        r.refreshAll()
+        assertNull(r.lifeGlance.value)
+        client.installed[life] = true
+        client.rows[life] = mapOf("meta" to emptyList(), "milestones" to emptyList(), "chapters" to emptyList(), "categories" to emptyList())
+        r.refresh(life)
+        assertNull(r.lifeGlance.value)
+        assertTrue(r.availability.value.lifeGlanceInstalled)
+        assertFalse(r.availability.value.lifeGlanceShown)
+        client.rows[life] = lifeRows()
+        r.refresh(life)
+        assertEquals(LocalDate.of(1974, 9, 13), r.lifeGlance.value?.birthDate)
+        assertTrue(r.availability.value.lifeGlanceShown)
+        demo.value = true
+        assertEquals(fallback.lifeGlance.value, r.lifeGlance.value)
+        demo.value = false
+        assertEquals(emptyList(), r.lifeGlance.value?.milestones)
+    }
+
+    @Test
+    fun `lifeGLANCE is never asked to refresh`() = runBlocking {
+        client.installed[life] = true
+        client.rows[life] = lifeRows()
+        val r = repo()
+        r.refreshAll()
+        assertFalse(life in r.maybeRequestRefreshes())
+        r.planningShown(life)
+        assertNull(r.requestRefresh(life))
+        assertTrue(client.sent.none { it.first == life })
+    }
+
+    @Test
+    fun `a captured milestone shows at once, is sent as the app reads it, and retires when the app has it`() = runBlocking {
+        client.installed[life] = true
+        client.rows[life] = lifeRows()
+        val r = repo()
+        r.refreshAll()
+        val made = r.createMilestone(sentence)
+        assertEquals(listOf(made), r.lifeGlance.value?.milestones)
+        assertEquals("#123456", made.colorHex)
+        val (app, action, body) = client.sent.single()
+        assertEquals(life, app)
+        assertEquals("com.lifeglance.app.launcher.CREATE", action)
+        assertEquals(made.id, body.second)
+        val payload = JSONObject(body.first)
+        assertEquals(listOf("Moved", "2019-06-15", "month"), listOf("title", "date", "date_precision").map { payload.getString(it) })
+        // The launcher restarts before lifeGLANCE is opened: still there, still waiting.
+        val again = repo()
+        again.refreshAll()
+        assertEquals(listOf(made.id), again.lifeGlance.value?.milestones?.map { it.id })
+        client.rows[life] = lifeRows(listOf("""{"id":"${made.id}","title":"Moved","date":"2019-06-15","precision":"month","color":"#123456"}"""))
+        again.refresh(life)
+        assertTrue(again.pending.value.isEmpty())
+        assertEquals(1, again.lifeGlance.value?.milestones?.size)
+        // Deleted in the app, the ledger still says it landed, so it does not come back.
+        client.rows[life] = lifeRows(handled = listOf(made.id))
+        again.refresh(life)
+        assertEquals(emptyList(), again.lifeGlance.value?.milestones)
+    }
+
+    @Test
+    fun `a milestone on the demo stays in the demo`() = runBlocking {
+        demo.value = true
+        val r = repo()
+        val before = r.lifeGlance.value!!.milestones.size
+        r.createMilestone(sentence)
+        assertEquals(before + 1, r.lifeGlance.value!!.milestones.size)
+        assertTrue(client.sent.isEmpty())
+    }
 }

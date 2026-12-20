@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.ui.common.LastGlanceGreen
+import app.glance.launcher.ui.common.lifeAccent
 import app.glance.launcher.ui.theme.GlanceTheme
 
 /** The colour that says whose page it is: the app's own, as on its wordmark, its dot and its "+". */
@@ -34,6 +35,7 @@ fun planningColor(app: GlanceApp): Color = when (app) {
     GlanceApp.DAYGLANCE -> GlanceTheme.colors.brand
     GlanceApp.LASTGLANCE -> LastGlanceGreen
     GlanceApp.THINGGLANCE -> thingColors().accent
+    GlanceApp.LIFEGLANCE -> lifeAccent()
 }
 
 // The pill is one 24 dp cell per app (the tap target, with an 8 dp dot in it) and one more for
@@ -61,10 +63,10 @@ val PageFootReserve = 72.dp
 val PageIndicatorToastLift = 32.dp
 
 /**
- * Which planning page is in front (D80): one dot per app in the app's colour ([planningColor]),
- * in the order the pages sit on screen ([PlanningPages.leftToRight]), the one in front filled
- * and the others outlined. Tapping a dot goes to its page. After the last dot, at the end Home
- * is on, a house goes back to Home (D82): the one page a swipe may be three pages from.
+ * Which page is in front (D80): one dot per app in the app's colour ([planningColor]), in the
+ * order the pages sit on screen, the one in front filled and the others outlined. Tapping a dot
+ * goes to its page. A house stands where Home does, after the planning apps and before
+ * lifeGLANCE, and goes back to it (D82): the one page a swipe may be four pages from.
  * `LauncherRoot` draws the pill over the pager, fixed while the pages move under it, and fades
  * it out towards Home, where it is not shown at all.
  */
@@ -76,25 +78,27 @@ fun PageIndicator(apps: List<GlanceApp>, current: GlanceApp?, onPick: (GlanceApp
         modifier.clip(shape).background(c.card.copy(alpha = 0.92f), shape).border(1.dp, c.border, shape).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (app in PlanningPages.leftToRight(apps)) {
-            val color = planningColor(app)
-            val name = PlanningPages.name(app)
-            val front = app == current
-            Box(
-                Modifier
-                    .size(DotCell)
-                    .clickable(onClickLabel = "Show $name planning", role = Role.Tab) { onPick(app) }
-                    .semantics { contentDescription = "$name planning"; selected = front },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.size(Dot).then(if (front) Modifier.background(color, CircleShape) else Modifier.border(1.5.dp, color, CircleShape)))
-            }
-        }
+        for (app in PlanningPages.leftOfHome(apps)) PageDot(app, "${PlanningPages.name(app)} planning", app == current, onPick)
         Box(
             Modifier.size(DotCell).clickable(onClickLabel = "Go to Home", role = Role.Button, onClick = onHome).semantics { contentDescription = "Home" },
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Home, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(HomeGlyph))
         }
+        for (app in PlanningPages.rightOfHome(apps)) PageDot(app, PlanningPages.name(app), app == current, onPick)
+    }
+}
+
+@Composable
+private fun PageDot(app: GlanceApp, label: String, front: Boolean, onPick: (GlanceApp) -> Unit) {
+    val color = planningColor(app)
+    Box(
+        Modifier
+            .size(DotCell)
+            .clickable(onClickLabel = "Show $label", role = Role.Tab) { onPick(app) }
+            .semantics { contentDescription = label; selected = front },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(Dot).then(if (front) Modifier.background(color, CircleShape) else Modifier.border(1.5.dp, color, CircleShape)))
     }
 }

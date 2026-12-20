@@ -1026,3 +1026,148 @@ entries by number, so the numbers never change. Files and pull requests named "i
     project with `seriesGroups` is known to repeat, so one drawn task by task leaves them out.
     And a series whose next occurrence is past the days sent looks ended, so its card reads
     "0/0 tasks".
+
+87. **The lifeGLANCE screen: estimated, then built as decision 88.** `LIFE_SCREEN_SPEC.md` describes a page to the
+    right of Home with two candidate designs. The sizes and what lifeGLANCE has today are in
+    [life-screen-estimate.md](life-screen-estimate.md). These proposals were accepted.
+
+    lifeGLANCE would be the fourth app, not the third as the spec has it, and optional like
+    thingGLANCE (decision 81): its page, its search chip and its line in the data status exist
+    only while its data can be read. It would be the first page right of Home, which revises
+    decisions 17 and 80.
+
+    The Life Dial gets its own module, `:lifedial`, depending on `:daydial`. The lanes, radii and
+    colour rules carry over, but the Day Dial measures everything in minutes of a day, and its
+    gestures, weather, sun and sleep have no place here. A few drawing helpers become public.
+
+    An ongoing chapter's ring runs a little past today, dashed and fading, with the needle at
+    about eleven o'clock. Ending it at today would put the start and the needle together at the
+    top, and an unfinished chapter would look complete. One with an end date ahead runs to it.
+
+    No `REFRESH` and no background run in the first build. The launcher works out ages,
+    countdowns and On this day from dates, so an old snapshot still reads right at midnight.
+    The stamps are sent all the same, since they are cheap. The price is that a captured
+    milestone waits in the app's queue, and a milestone from another device stays unseen, until
+    lifeGLANCE is next opened.
+
+    The snapshot holds only the user's own life, as the widgets do, and leaves out milestones the
+    user has hidden. A later "show on launcher" flag fits in the same filter, so it would need no
+    launcher change.
+
+    The mic works by way of the launcher's own recogniser, which fills the search bar.
+    lifeGLANCE has no voice entry of its own and needs none. Capture needs its own reading of
+    dates: quick add takes "friday" and "October 3" as the next one, and a milestone is as often
+    the last.
+
+88. **The lifeGLANCE page: the year view.** Decision 87's proposals, built as far as Design A's
+    year: lifeGLANCE's side, the page with its cards, the dial and capture. Stepping through
+    chapters (since built, decision 91), the portrait and phone layouts (decision 89) and Design B
+    waited until the year had been used on the tablet.
+
+    The page is the first to the right of Home, which revises decisions 17 and 80, and is there
+    only while lifeGLANCE's data can be read (or under the screenshot demo). Never opened, the
+    app has shared nothing: its icon is in Home's header and it has no page. The app being absent
+    is ordinary, so it never falls back to demo data as dayGLANCE and lastGLANCE do. Home's index
+    moves by one when the page comes or goes, so the pager keeps its place by page key, and a new
+    activity always starts on Home.
+
+    In landscape the dial is on the left, at Home's size and place, so the swipe between the two
+    reads as the dial changing scale. The cards are beside it: On this day, Coming up (three) and
+    Recently, which has two and up to five where the other cards leave room. Elsewhere the dial
+    sits over the cards, for now. No "+" on this page: a
+    milestone is captured from search, and the app's own form is a tap on the header away.
+
+    On the dial, January 1 is at the top. Chapters are bands in the order they began, the oldest
+    innermost, with the title along the band where it fits. Solid is lived, dashed is an ongoing
+    chapter's time ahead, and a planned end is drawn faint up to its date. Milestones are dots on
+    the bezel, filled once past, the latest one picked out; one known only by month is an arc
+    over that month, and one known only by year is left to the cards. The hub has the age, the
+    year, the date, the chapter begun last of those running and the days left. A small dial leaves
+    out the days left.
+
+    A milestone touched on the ring shows in the hub first, as a block does on the Day Dial: a
+    dot has no name on it, and a wrong one should not cost a trip to another app. A touch on the
+    hub opens it. It goes back after eight seconds, twice the Day Dial's, since here the next
+    touch is the point. A card's milestone and a band already say what they are, so they open.
+
+    The app's indigo is its colour here, on the wordmark, the page's dot and the search chip. On
+    the launcher's dark surfaces the app's own shade cannot be read (1.4:1), so dark has the same
+    hue, lighter.
+
+    Words are no finer than the date: a month-precision milestone is "next month", never "in 23
+    days". On this day takes days in earlier years and months all month, as the app does, never a
+    year. A yearly series is listed there once, from its first year.
+
+    No `REFRESH` is sent, since the app has no background run to answer one. Its data is
+    therefore called old only after 30 days, and a captured milestone waits 90 days rather than
+    24 hours for the app to show it. It shows on the page meanwhile. Its id is the one the
+    launcher chose, so a resend cannot add it twice.
+
+    The search chip steps dayGLANCE, lastGLANCE, lifeGLANCE. `MilestoneParser` reads dates the
+    way a memory is told: a bare weekday is the last one, a day with no year is the nearest one
+    either way, "june 2019" stays a month and "graduated 1996" a year, and no date at all is
+    today. A future year with no "in" before it stays in the title ("Blade Runner 2049"). Spoken,
+    "add..." with this chip makes a milestone, while "add a task" and "remind me to" still make a
+    task.
+
+89. **The lifeGLANCE page on a tablet never scrolls.** Home does not, and a page meant to be
+    looked at should not hide part of itself. A phone's has one column and does.
+
+    Portrait is the dial over the cards, On this day beside Coming up and Recently. The cards are
+    measured and the dial has the rest, but never less than 80% of the window's width, about what
+    it has in landscape: past that the cards lose rows instead. Where both fit, Recently grows
+    into the height the dial cannot use.
+
+    What gives way is the same either way up: first Recently's rows beyond two, then On this day's
+    beyond three (landscape only, where the cards share a column), then one at a time from Coming
+    up and Recently. On this day says how many more there are, and a touch on that opens the app.
+    The other two are a sample in any case and say nothing. A small window, a split screen mostly, has
+    no room for this and scrolls as a phone does. The cards stop above the page indicator wherever it
+    would cover them.
+
+90. **Home's header drops the name when it is tight.** lifeGLANCE's icon was the fourth in the
+    header, and on a narrow phone, or with larger text, that left no room for the Settings button
+    at the end of the row, the only way into Settings. Now the wordmark is drawn only where the
+    whole row fits. Where it does not, the icons move to the start in its place and the lock and
+    Settings stay at the end. It goes by the room, not by the device: a wide phone or one with
+    fewer of the apps keeps the name.
+
+91. **The Life Dial steps through chapters.** Two arrows in the hub, either side of the year's line,
+    go from the year to the chapter begun last, then further back, and round to the year again. The
+    other arrow goes the other way. Chapters not begun yet come after the oldest, so forward from
+    the year is the next to come. The page goes back to the year when it is left, and Back still
+    goes Home.
+
+    In a chapter's view the ring is that chapter, first day to last, with a wider gap at the top
+    since it does not come round again. One nobody has ended runs a little past today, thinning
+    out, with the needle at eleven o'clock (decision 87), and never less than four weeks; one with
+    an end set runs to it. A chapter that is over has no needle. It has the outer lane, and the
+    chapters that ran beside it are narrower and quieter inside.
+
+    The ring counts in whatever fits its length: days up to five weeks, weeks and months up to
+    fifteen months, then months with a name every quarter or half year, and years from about six
+    and a half. Where months are named, January has the year's number. A milestone known by its
+    month is an arc while that is long enough to see as one, and a dot after. One known by its year
+    is an arc over the year, on a ring of two years or more. A yearly milestone is marked in each
+    of its years, as lifeGLANCE has it.
+
+    The hub says the ages it spans, the chapter's name, its dates by the month (lifeGLANCE does not
+    say how exact they are) and its length. A touch there opens the chapter in lifeGLANCE, and a
+    touched milestone shows in the hub as on the year. The cards are always about today, so they
+    stay as they are. `YearGeometry` became `LifeGeometry` and works on a `Ring`, the year or a
+    chapter, so both are drawn and touched by the same code.
+
+    On a phone the hub's text follows the system's text size only to 115%: past that it ran into
+    the ring, in either view. A title's words are never cut in two: one wider than the hub makes
+    the whole title smaller. A date that would need a third line is made smaller too, so that it
+    keeps its year.
+
+    Every chapter has a return arrow to the year at the foot of the hub, in the same place each
+    time. It is an arrow that turns back on itself, since a plain one would look like the arrow to
+    an earlier chapter; a screen reader says "Back to 2026". The stepping arrows alone made the way
+    back as long as the way there. Back was not used for it, since it goes Home from every page.
+    Where the arrow and the chapter's lines do not all fit, "Open in lifeGLANCE" goes first (a
+    phone never has it there), then the length, which the dates give anyway.
+
+    A phone's Recently has three, as many as its Coming up. It was two, the least a tablet shows
+    where everything has to fit, and a page that scrolls has no need to stop there.

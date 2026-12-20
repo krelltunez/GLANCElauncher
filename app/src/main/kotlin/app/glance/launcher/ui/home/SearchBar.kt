@@ -66,6 +66,7 @@ import app.glance.launcher.ui.GlanceIcons
 import app.glance.launcher.ui.LauncherController
 import app.glance.launcher.ui.common.AppIcon
 import app.glance.launcher.ui.common.ShortcutIcon
+import app.glance.launcher.ui.common.lifeAccent
 import app.glance.launcher.ui.common.topBarsPadding
 import app.glance.launcher.ui.search.CaptureTarget
 import app.glance.launcher.ui.search.SearchActions
@@ -78,8 +79,8 @@ import java.time.Instant
 
 /**
  * The search bar: apps and GLANCE data in one place, doubling as quick capture. The chip
- * toggles the capture target (dayGLANCE task or lastGLANCE done/item); typing `lg ` does the
- * same. The mic listens on the device and types what it hears into search, running a clear
+ * steps through the capture targets (dayGLANCE task, lastGLANCE done/item, and lifeGLANCE
+ * milestone while it is there); typing `lg ` picks lastGLANCE. The mic listens on the device and types what it hears into search, running a clear
  * command itself ([SearchEngine.autoRun]); a long press hands off to dayGLANCE's voice capture.
  */
 /**
@@ -90,7 +91,10 @@ import java.time.Instant
 fun SearchBarTrigger(controller: LauncherController, modifier: Modifier = Modifier) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
-    val (effectiveTarget, _) = SearchEngine.targetFor(controller.searchQuery, controller.captureTarget)
+    val availability by controller.repository.availability.collectAsState()
+    val lifeGlance = availability.lifeGlanceShown
+    val target = controller.captureTarget.orDefault(lifeGlance)
+    val (effectiveTarget, _) = SearchEngine.targetFor(controller.searchQuery, target)
     var dragUp by remember { mutableStateOf(0f) }
     Row(
         modifier
@@ -113,7 +117,7 @@ fun SearchBarTrigger(controller: LauncherController, modifier: Modifier = Modifi
         )
         Spacer(Modifier.width(4.dp))
         TargetChip(effectiveTarget) {
-            controller.captureTarget = if (controller.captureTarget == CaptureTarget.DAYGLANCE) CaptureTarget.LASTGLANCE else CaptureTarget.DAYGLANCE
+            controller.captureTarget = target.next(lifeGlance)
         }
         Spacer(Modifier.width(8.dp))
         Row(
@@ -186,7 +190,10 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
     val chores by repo.chores.collectAsState()
     val people by repo.people.collectAsState()
     val query = controller.searchQuery
-    val (effectiveTarget, _) = SearchEngine.targetFor(query, controller.captureTarget)
+    val availability by controller.repository.availability.collectAsState()
+    val lifeGlance = availability.lifeGlanceShown
+    val target = controller.captureTarget.orDefault(lifeGlance)
+    val (effectiveTarget, _) = SearchEngine.targetFor(query, target)
     val focus = remember { FocusRequester() }
 
     // Whether the query came from the mic: a spoken command leads its results ([SearchEngine.search]).
@@ -194,8 +201,8 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
     var listening by remember { mutableStateOf(false) }
     val historyOn by controller.graph.prefs.notificationHistory.collectAsState()
     val searchInput = SearchEngine.Input(apps, tasks, projects, goals, chores, people, hidden, shortcuts, contacts, historyOn)
-    val results = remember(query, spoken, controller.captureTarget, apps, hidden, shortcuts, contacts, tasks, projects, goals, chores, people, historyOn) {
-        SearchEngine.search(query, controller.captureTarget, searchInput, voice = spoken)
+    val results = remember(query, spoken, target, apps, hidden, shortcuts, contacts, tasks, projects, goals, chores, people, historyOn) {
+        SearchEngine.search(query, target, searchInput, voice = spoken)
     }
 
     fun close() {
@@ -206,13 +213,14 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
     fun act(result: SearchResult) {
         // A query that found something is worth offering again; one that created an item, worked
         // out a sum or went to the web is not.
-        if (result !is SearchResult.CreateTask && result !is SearchResult.AddChore && result !is SearchResult.Calculation && result !is SearchResult.WebSearch) {
+        if (result !is SearchResult.CreateTask && result !is SearchResult.CreateMilestone && result !is SearchResult.AddChore && result !is SearchResult.Calculation && result !is SearchResult.WebSearch) {
             controller.graph.prefs.recordSearch(query)
         }
         when (result) {
             is SearchResult.App -> controller.graph.apps.launch(result.entry)
             is SearchResult.Shortcut -> controller.graph.apps.launchShortcut(result.shortcut)
             is SearchResult.CreateTask -> controller.createTask(result.draft)
+            is SearchResult.CreateMilestone -> controller.createMilestone(result.draft)
             is SearchResult.TaskHit -> GlanceIntents.openTask(context, result.task.id)
             is SearchResult.ProjectHit -> GlanceIntents.openProject(context, result.project.id)
             is SearchResult.GoalHit -> GlanceIntents.openGoal(context, result.goal.id)
@@ -249,6 +257,7 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
     // the speaker stops; anything else stays as a search to tap. One recognizer per overlay,
     // reading the latest apps and data, not the ones of the frame it was made in.
     val latestInput by rememberUpdatedState(searchInput)
+    val latestTarget by rememberUpdatedState(target)
     val latestAct by rememberUpdatedState<(SearchResult) -> Unit> { act(it) }
     val recognizer = remember {
         app.glance.launcher.system.VoiceRecognizer(
@@ -256,7 +265,7 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
             onPartial = { controller.searchQuery = it },
             onFinal = { text ->
                 controller.searchQuery = text
-                SearchEngine.autoRun(text, controller.captureTarget, latestInput)?.let { latestAct(it) }
+                SearchEngine.autoRun(text, latestTarget, latestInput)?.let { latestAct(it) }
             },
             onError = { controller.toast = it },
             onListening = { listening = it },
@@ -325,7 +334,7 @@ fun SearchOverlay(controller: LauncherController, modifier: Modifier = Modifier)
             )
             Spacer(Modifier.width(4.dp))
             TargetChip(effectiveTarget) {
-                controller.captureTarget = if (controller.captureTarget == CaptureTarget.DAYGLANCE) CaptureTarget.LASTGLANCE else CaptureTarget.DAYGLANCE
+                controller.captureTarget = target.next(lifeGlance)
             }
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Filled.Search, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
@@ -456,7 +465,7 @@ private fun SearchSuggestions(
             Spacer(Modifier.height(12.dp))
         }
         Text(
-            "Apps and their shortcuts, Settings pages, tasks, projects, goals, chores and people, and sums like 12*7. Type a task to add it; \"lg \" or the chip for lastGLANCE. Tap the mic to say it instead, or a command: open, call, text, timer, alarm, navigate, add, talked to. Hold the mic for dayGLANCE's voice capture.",
+            "Apps and their shortcuts, Settings pages, tasks, projects, goals, chores and people, and sums like 12*7. Type a task to add it; \"lg \" or the chip for lastGLANCE${if (controller.repository.availability.value.lifeGlanceShown) ", and the chip again for a lifeGLANCE milestone (\"moved to the coast, june 2019\")" else ""}. Tap the mic to say it instead, or a command: open, call, text, timer, alarm, navigate, add, talked to. Hold the mic for dayGLANCE's voice capture.",
             color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         )
     }
@@ -496,21 +505,20 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun TargetChip(target: CaptureTarget, onToggle: () -> Unit) {
     val c = GlanceTheme.colors
-    val isDay = target == CaptureTarget.DAYGLANCE
+    val (word, ink, ground) = when (target) {
+        CaptureTarget.DAYGLANCE -> Triple("day", c.brand, c.brand.copy(alpha = 0.14f))
+        CaptureTarget.LASTGLANCE -> Triple("last", Color(0xFF16A34A), Color(0xFF3DDC84).copy(alpha = 0.18f))
+        CaptureTarget.LIFEGLANCE -> Triple("life", lifeAccent(), lifeAccent().copy(alpha = 0.16f))
+    }
     Row(
         Modifier
-            .background(if (isDay) c.brand.copy(alpha = 0.14f) else Color(0xFF3DDC84).copy(alpha = 0.18f), RoundedCornerShape(50))
-            .clickable(onClick = onToggle)
+            .background(ground, RoundedCornerShape(50))
+            .clickable(onClickLabel = "Change where this is added", onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            if (isDay) "day" else "last",
-            color = if (isDay) c.brand else Color(0xFF16A34A),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text("GLANCE", color = if (isDay) c.brand else Color(0xFF16A34A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(word, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("GLANCE", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -544,6 +552,7 @@ private fun ResultRow(result: SearchResult, controller: LauncherController, onCl
                     result.chips.filterNot { it.startsWith("#") }.joinToString(" · ").ifEmpty { "Inbox · 30m" },
                 )
             }
+            is SearchResult.CreateMilestone -> { Glyph(GlanceIcons.Plus, lifeAccent()); RowText("Add milestone: ${result.draft.title}", result.detail) }
             is SearchResult.TaskHit -> {
                 Dot(hexColor(result.task.colorHex))
                 val t = result.task

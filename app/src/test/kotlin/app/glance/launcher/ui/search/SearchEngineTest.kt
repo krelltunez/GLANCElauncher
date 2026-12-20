@@ -252,4 +252,42 @@ class SearchEngineTest {
     }
 
     // endregion
+
+    @Test
+    fun `the chip steps through the apps, and lifeGLANCE only while it is there`() {
+        assertEquals(CaptureTarget.LASTGLANCE, CaptureTarget.DAYGLANCE.next(true))
+        assertEquals(CaptureTarget.LIFEGLANCE, CaptureTarget.LASTGLANCE.next(true))
+        assertEquals(CaptureTarget.DAYGLANCE, CaptureTarget.LIFEGLANCE.next(true))
+        assertEquals(CaptureTarget.DAYGLANCE, CaptureTarget.LASTGLANCE.next(false))
+        assertEquals(CaptureTarget.DAYGLANCE, CaptureTarget.LIFEGLANCE.orDefault(false))
+        assertEquals(CaptureTarget.LIFEGLANCE, CaptureTarget.LIFEGLANCE.orDefault(true))
+        // Typing the prefix still means lastGLANCE.
+        assertEquals(CaptureTarget.LASTGLANCE, SearchEngine.targetFor("lg mop", CaptureTarget.LIFEGLANCE).first)
+    }
+
+    @Test
+    fun `with the lifeGLANCE chip a sentence leads with a milestone, and no task`() {
+        val results = SearchEngine.search("saw Tool, Ball Arena, tonight", CaptureTarget.LIFEGLANCE, input, now)
+        val row = results.first() as SearchResult.CreateMilestone
+        assertEquals("Saw Tool, Ball Arena", row.draft.title)
+        assertEquals(LocalDate.of(2026, 10, 17), row.draft.date)
+        assertTrue(results.none { it is SearchResult.CreateTask })
+        assertTrue(results.last() is SearchResult.WebSearch)
+    }
+
+    @Test
+    fun `a spoken add makes a milestone with the lifeGLANCE chip, and runs, once`() {
+        val said = "Add met Sam 20 years ago"
+        val run = SearchEngine.autoRun(said, CaptureTarget.LIFEGLANCE, input, now) as SearchResult.CreateMilestone
+        assertEquals("Met Sam", run.draft.title)
+        assertEquals(2006, run.draft.date.year)
+        assertTrue(SearchEngine.autoRun(said, CaptureTarget.DAYGLANCE, input, now) is SearchResult.CreateTask)
+        assertEquals(1, SearchEngine.search(said, CaptureTarget.LIFEGLANCE, input, now, voice = true).count { it is SearchResult.CreateMilestone })
+        assertEquals("Met Sam", (SearchEngine.autoRun("add a milestone met Sam", CaptureTarget.LIFEGLANCE, input, now) as SearchResult.CreateMilestone).draft.title)
+        // Asking for a task by name is still asking for a task.
+        assertTrue(SearchEngine.autoRun("add a task call Sam", CaptureTarget.LIFEGLANCE, input, now) is SearchResult.CreateTask)
+        assertTrue(SearchEngine.autoRun("remind me to call Sam", CaptureTarget.LIFEGLANCE, input, now) is SearchResult.CreateTask)
+        // A sentence that is no command stays in the field to be tapped.
+        assertEquals(null, SearchEngine.autoRun("saw Tool tonight", CaptureTarget.LIFEGLANCE, input, now))
+    }
 }

@@ -29,6 +29,10 @@ enum class GlanceApp(
      * no cursor, and the collection is left out of the read rather than failing it.
      */
     val optional: Set<String> = emptySet(),
+    /** Whether the app answers `REFRESH`. One that does not is never asked, and its snapshot is as of its last run. */
+    val refreshes: Boolean = true,
+    /** How long a write waits for the app to reflect it before the launcher gives it up and its own copy snaps back. */
+    val writeExpiry: Duration = Duration.ofHours(24),
 ) {
     DAYGLANCE("com.dayglance.app", "com.dayglance.app.launcher", "com.dayglance.app.launcher.LauncherIntentReceiver",
         // Every collection SnapshotParser.dayGlance reads: one left out here is never queried, and
@@ -41,7 +45,14 @@ enum class GlanceApp(
     THINGGLANCE("com.thingglance.app", "com.thingglance.app.launcher", "com.thingglance.app.launcher.LauncherIntentReceiver",
         // Every collection ThingGlanceParser reads (thingGLANCE's docs/launcher.md).
         listOf("meta", "attention", "upcoming", "things", "charges"),
-        refreshEvery = Duration.ofHours(3), staleAfter = Duration.ofHours(24));
+        refreshEvery = Duration.ofHours(3), staleAfter = Duration.ofHours(24)),
+    LIFEGLANCE("com.lifeglance.app", "com.lifeglance.app.launcher", "com.lifeglance.app.launcher.LauncherIntentReceiver",
+        // Every collection LifeGlanceParser reads (lifeGLANCE's docs/launcher-integration.md).
+        listOf("meta", "milestones", "chapters", "categories"),
+        // It runs only when opened (decision 88). Its dates hardly move, and a captured milestone
+        // waits in the app's own queue until then, so neither a quiet month nor a write from weeks
+        // ago is a fault.
+        staleAfter = Duration.ofDays(30), refreshes = false, writeExpiry = Duration.ofDays(90));
 
     /** `com.dayglance.app.launcher.COMPLETE` and the like. */
     fun action(name: String): String = "$authority.$name"

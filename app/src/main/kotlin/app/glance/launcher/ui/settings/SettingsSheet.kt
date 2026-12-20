@@ -308,13 +308,15 @@ fun SettingsSheet(controller: LauncherController, modifier: Modifier = Modifier)
             SectionLabel("About")
             val availability by controller.repository.availability.collectAsState()
             val now = java.time.Instant.now()
-            // thingGLANCE is optional, so it is listed only when it is on the phone.
+            // thingGLANCE and lifeGLANCE are optional, so each is listed only when it is on the phone.
             for (glanceApp in GlanceApp.values()) {
                 val f = availability.freshness(glanceApp)
-                if (glanceApp == GlanceApp.THINGGLANCE && !f.installed) continue
+                if ((glanceApp == GlanceApp.THINGGLANCE || glanceApp == GlanceApp.LIFEGLANCE) && !f.installed) continue
+                // lifeGLANCE has no demo to fall back on, and shares nothing until it has been opened once.
+                val line = if (glanceApp == GlanceApp.LIFEGLANCE && !availability.lifeGlanceShown) "nothing shared yet" else appStatusLine(f, now, glanceApp.staleAfter)
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                     Text(PlanningPages.name(glanceApp), color = c.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(appStatusLine(f, now, glanceApp.staleAfter), color = c.textSecondary, fontSize = 13.sp)
+                    Text(line, color = c.textSecondary, fontSize = 13.sp)
                 }
             }
             Text(

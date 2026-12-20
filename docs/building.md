@@ -102,7 +102,7 @@ printed.
 ## Tests
 
 ```
-./gradlew :daydial:test :app:test
+./gradlew :daydial:test :lifedial:test :app:test
 ```
 
 These are JVM unit tests: the Day Dial's geometry and gestures (ported from dayGLANCE's
@@ -180,16 +180,27 @@ dayGLANCE repo), not its widget.
 The module keeps the single dark look of the reference in both launcher themes; that is a
 deliberate property of the in-app dial.
 
+### `:lifedial` (the Life Dial)
+
+`app.glance.lifedial` is lifeGLANCE's year drawn on the Day Dial's face (decision 88). It depends
+on `:daydial` for the geometry, the colours and the shared drawing helpers.
+
+- `YearGeometry.kt`: pure geometry. Days to angles, month and week ticks, chapters packed into
+  lanes by when they began, and what lies under a touch.
+- `LifeDial.kt`: the composable, with the titles along the bands and the hub.
+- `LifeDialModel.kt`: what the launcher hands it.
+
 ### `:app` (the launcher)
 
 - `data/GlanceRepository.kt`: the one interface the UI reads and writes through.
   `ProviderRepository` is the real backend (decision 34): the apps' ContentProviders read
   through `data/provider/GlanceClient.kt`, rows mapped by `data/provider/SnapshotParser.kt`
-  (and `ThingGlanceParser.kt` for thingGLANCE, the optional third app, decision 81),
+  (and `ThingGlanceParser.kt` and `LifeGlanceParser.kt` for the optional apps, decisions 81 and 88),
   writes held in `data/provider/Outbox.kt` until a snapshot shows them. `FakeRepository` is the
   seeded demo it falls back to, per app. `di/AppGraph.kt` holds the single binding.
 - `ui/LauncherRoot.kt`: the pager, on every size: Home as the default page and one planning
-  page per app to its left, in the order `ui/planning/PlanningPages.kt` gives (decision 80),
+  page per app to its left, and lifeGLANCE's to its right, as `ui/planning/PlanningPages.kt` gives
+  them (decisions 80 and 88),
   with the page indicator over them. Home presses and Back return to Home. The taskbar renders
   under every page.
 - `ui/home/`: Home, with the dial as the star. Landscape: the dial fills the height on the
@@ -202,12 +213,13 @@ deliberate property of the in-app dial.
   cell metrics, the SCHED agenda for the selected day, goal rings with per-project bars,
   project cards) and lastGLANCE (pinned and due chores, Coming up, Reach out). Tablet landscape
   splits a page into two columns, each scrolling on its own; portrait and phone stack them.
-  Taps deep-link into the apps.
+  `LifePage.kt` is lifeGLANCE's. Taps deep-link into the apps.
 - `ui/drawer/`: alphabetical searchable drawer; long-press opens the app menu.
 - `ui/dock/`: the GLANCE taskbar; pinned on the left, recents on the right.
 - `ui/search/SearchEngine.kt` + `quickadd/QuickAddParser.kt`: search over apps, shortcuts,
   Settings pages, contacts and GLANCE data, quick capture with dayGLANCE's natural-language
-  grammar, `lg ` prefix or chip for lastGLANCE.
+  grammar, `lg ` prefix or chip for lastGLANCE, and `quickadd/MilestoneParser.kt` for a lifeGLANCE
+  milestone.
 - `ui/history/`: the notification history screen and its app list.
 - `ui/settings/`, `ui/diagnostics/`: Settings, and the diagnostics panel (long-press either
   app's icon in Home's header).

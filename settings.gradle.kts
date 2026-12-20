@@ -25,4 +25,7 @@ rootProject.name = "GLANCElauncher"
 // :daydial is the shared Day Dial library. It depends on Compose only, never on :app,
 // so dayGLANCE Android can take it as-is later.
 include(":daydial")
+// :lifedial is the Life Dial, lifeGLANCE's year as a ring (D88). It draws with :daydial's
+// geometry, lanes and needle, and like it never depends on :app.
+include(":lifedial")
 include(":app")

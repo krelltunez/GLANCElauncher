@@ -136,4 +136,19 @@ class OutboxTest {
         assertFalse(entry(Patch.CompleteTask("t", now), createdAt = now.minus(Duration.ofHours(23))).expired(now))
         assertTrue(entry(Patch.CompleteTask("t", now), createdAt = now.minus(Duration.ofHours(25))).expired(now))
     }
+
+    @Test
+    fun `a milestone waits far longer than a task, since lifeGLANCE runs only when it is opened`() {
+        val m = app.glance.launcher.data.Milestone("w1", "Moved", LocalDate.of(2019, 6, 15), app.glance.launcher.data.Precision.MONTH, colorHex = "#38B2AC")
+        val old = entry(Patch.AddMilestone(m), GlanceApp.LIFEGLANCE, "w1", now.minus(Duration.ofDays(60)))
+        assertFalse(old.expired(now))
+        assertTrue(old.expired(now.plus(Duration.ofDays(31))))
+        assertTrue(entry(Patch.CompleteTask("t1", now), createdAt = now.minus(Duration.ofDays(2))).expired(now))
+        assertEquals(listOf(old), Outbox.decode(Outbox.encode(listOf(old))))
+        val life = app.glance.launcher.data.LifeGlanceData()
+        val once = Outbox.applyToLife(life, listOf(old))
+        assertEquals(listOf(m), once.milestones)
+        // Already there, as the app made it: not twice.
+        assertEquals(once, Outbox.applyToLife(once, listOf(old)))
+    }
 }

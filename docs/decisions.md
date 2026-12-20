@@ -1073,7 +1073,8 @@ entries by number, so the numbers never change. Files and pull requests named "i
 
     In landscape the dial is on the left, at Home's size and place, so the swipe between the two
     reads as the dial changing scale. The cards are beside it: On this day, Coming up (three) and
-    Recently (two). Elsewhere the dial sits over the cards, for now. No "+" on this page: a
+    Recently, which has two and up to five where the other cards leave room. Elsewhere the dial
+    sits over the cards, for now. No "+" on this page: a
     milestone is captured from search, and the app's own form is a tap on the header away.
 
     On the dial, January 1 is at the top. Chapters are bands in the order they began, the oldest
@@ -1081,7 +1082,17 @@ entries by number, so the numbers never change. Files and pull requests named "i
     chapter's time ahead, and a planned end is drawn faint up to its date. Milestones are dots on
     the bezel, filled once past, the latest one picked out; one known only by month is an arc
     over that month, and one known only by year is left to the cards. The hub has the age, the
-    year, the chapter begun last of those running and the days left, which a small dial leaves out.
+    year, the date, the chapter begun last of those running and the days left. A small dial leaves
+    out the date and the days left.
+
+    A milestone touched on the ring shows in the hub first, as a block does on the Day Dial: a
+    dot has no name on it, and a wrong one should not cost a trip to another app. A touch on the
+    hub opens it. It goes back after eight seconds, twice the Day Dial's, since here the next
+    touch is the point. A card's milestone and a band already say what they are, so they open.
+
+    The app's indigo is its colour here, on the wordmark, the page's dot and the search chip. On
+    the launcher's dark surfaces the app's own shade cannot be read (1.4:1), so dark has the same
+    hue, lighter.
 
     Words are no finer than the date: a month-precision milestone is "next month", never "in 23
     days". On this day takes days in earlier years and months all month, as the app does, never a

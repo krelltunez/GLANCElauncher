@@ -8,21 +8,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -61,6 +69,7 @@ import java.time.Month
 import java.time.YearMonth
 import java.time.format.TextStyle as MonthStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -69,15 +78,17 @@ import kotlin.math.roundToInt
  * The Life Dial: this year as a ring, January at the top and clockwise, in the Day Dial's hand.
  * Chapters are bands (solid where lived, dashed ahead for one still running, faint ahead for one
  * with its end set), milestones are marks on the bezel (filled when past, hollow when ahead), the
- * needle is today, and the hub says where in a life this is. It reads nothing and writes nothing:
- * a touch on a milestone, a band or the hub's chapter goes to the host.
+ * needle is today, and the hub says where in a life this is. A touch on a milestone shows it in the
+ * hub, as the Day Dial does a block, and a touch there opens it; after a few seconds, or a touch on
+ * it again or on nothing, the hub goes back. It reads nothing and writes nothing: a milestone
+ * opened, and a touch on a band or the hub's chapter, go to the host.
  */
 @Composable
 fun LifeDial(
     state: LifeDialState,
     modifier: Modifier = Modifier,
     typography: DayDialTypography = DayDialTypography(),
-    onMilestoneTap: (id: String) -> Unit = {},
+    onMilestoneOpen: (id: String) -> Unit = {},
     onChapterTap: (id: String) -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -87,8 +98,16 @@ fun LifeDial(
     val bands = remember(state.chapters, state.today) { YearGeometry.bands(state.chapters, state.today) }
     val milestones = remember(state.milestones, state.today) { YearGeometry.ofYear(state.milestones, state.today) }
     val latest = remember(milestones, state.today) { YearGeometry.latest(milestones, state.today) }
-    val milestoneTap by rememberUpdatedState(onMilestoneTap)
     val chapterTap by rememberUpdatedState(onChapterTap)
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    // One that has gone from the year, deleted or at the turn of it, is no longer selected.
+    val selected = milestones.firstOrNull { it.id == selectedId }
+    LaunchedEffect(selectedId) {
+        if (selectedId != null) {
+            delay(SELECTION_MS)
+            selectedId = null
+        }
+    }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth, maxHeight)
@@ -108,8 +127,12 @@ fun LifeDial(
                     detectTapGestures { pos ->
                         val c = size.width / 2f
                         val m = YearGeometry.milestoneAt(milestones, state.today, c, c, scale, pos.x, pos.y, reach = TOUCH_REACH.toPx())
-                        if (m != null) milestoneTap(m.id)
-                        else YearGeometry.chapterAt(bands, c, c, scale, pos.x, pos.y)?.let { chapterTap(it.id) }
+                        if (m != null) {
+                            selectedId = m.id.takeIf { it != selectedId }
+                        } else {
+                            selectedId = null
+                            YearGeometry.chapterAt(bands, c, c, scale, pos.x, pos.y)?.let { chapterTap(it.id) }
+                        }
                     }
                 },
         ) {
@@ -118,16 +141,26 @@ fun LifeDial(
             drawYearTicks(c, scale, state.today.year)
             drawMonthLabels(c, scale, state.today.year, locale, measurer, typography.sans)
             for (b in bands) drawBand(c, scale, b, italic as? Typeface)
-            for (m in milestones.sortedByDescending { it.wholeMonth }) drawMilestone(c, scale, m, state, emphasised = m == latest)
+            for (m in milestones.sortedByDescending { it.wholeMonth }) drawMilestone(c, scale, m, state, emphasised = m == latest, selected = m == selected)
             val now = YearGeometry.dayMid(state.today)
             drawNow(c, c, scale, now.roundToInt(), DialGeometry.degrees(now))
         }
-        Hub(state, side.value, typography, onChapterTap, Modifier.width(side * HUB_WIDTH).height(side))
+        if (selected != null) {
+            // A disc, not the hub's whole height: the top and bottom of that are the ring's.
+            MilestoneHub(selected, state.hub.openLabel, side.value, typography, Modifier.size(side * HUB_WIDTH).clip(CircleShape)) {
+                selectedId = null
+                onMilestoneOpen(selected.id)
+            }
+        } else {
+            Hub(state, side.value, typography, onChapterTap, Modifier.width(side * HUB_WIDTH).height(side))
+        }
     }
 }
 
 /** How near a mark a touch may land and still find it: a 48 dp target. */
 private val TOUCH_REACH = 24.dp
+/** How long a touched milestone stays in the hub: time to read it and reach for it. */
+private const val SELECTION_MS = 8_000L
 /** The hub's share of the dial: inside the innermost chapter lane. */
 private const val HUB_WIDTH = 0.48f
 
@@ -216,17 +249,19 @@ private fun DrawScope.drawBandTitle(c: Float, s: Float, b: YearGeometry.Band, fr
 
 private val MIN_TITLE = 8.dp
 
-private fun DrawScope.drawMilestone(c: Float, s: Float, m: LifeDialMilestone, state: LifeDialState, emphasised: Boolean) {
-    val color = DialGeometry.muteColor(m.color)
+private fun DrawScope.drawMilestone(c: Float, s: Float, m: LifeDialMilestone, state: LifeDialState, emphasised: Boolean, selected: Boolean) {
+    // Touched, it is in its full colour, as a Day Dial block is.
+    val color = if (selected) m.color else DialGeometry.muteColor(m.color)
     val ahead = m.date.isAfter(state.today)
     if (m.wholeMonth) {
         val (a, b) = YearGeometry.monthSpan(YearMonth.from(m.date))
-        strokeArc(c, c, YearGeometry.R_MILESTONE * s, a + 12f, b - 12f, color, 9f * s, if (ahead) 0.22f else 0.5f, StrokeCap.Round)
+        strokeArc(c, c, YearGeometry.R_MILESTONE * s, a + 12f, b - 12f, color, 9f * s, if (selected) 1f else if (ahead) 0.22f else 0.5f, StrokeCap.Round)
         return
     }
     val (x, y) = DialGeometry.point(c, c, YearGeometry.R_MILESTONE * s, YearGeometry.dayMid(m.date))
     val at = Offset(x, y)
-    if (emphasised) drawCircle(color, radius = 17f * s, center = at, alpha = 0.25f)
+    if (selected) drawCircle(color, radius = 22f * s, center = at, alpha = 0.4f)
+    else if (emphasised) drawCircle(color, radius = 17f * s, center = at, alpha = 0.25f)
     // The face behind each, so the ticks and an arc do not run through it.
     drawCircle(DialColors.Face, radius = 11f * s, center = at)
     if (ahead) drawCircle(color, radius = 7f * s, center = at, style = Stroke(2.5f * s))
@@ -237,7 +272,7 @@ private fun DrawScope.drawMilestone(c: Float, s: Float, m: LifeDialMilestone, st
 
 // region the hub
 
-/** The Day Dial's hub, quieter: the age, the year, a line, the chapter and what is left of the year. */
+/** The Day Dial's hub, quieter: the age, the year, today, a line, the chapter and what is left of the year. */
 @Composable
 private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography, onChapterTap: (String) -> Unit, modifier: Modifier) {
     val hub = state.hub
@@ -255,7 +290,14 @@ private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography
                     state.today.year.toString(), color = DialColors.Ink, fontSize = size(0.125f, 40f, 96f), lineHeight = size(0.145f, 46f, 112f),
                     fontFamily = typography.serif, fontWeight = FontWeight.Medium, maxLines = 1,
                 )
-                Spacer(Modifier.height((side * 0.012f).dp))
+                // On a phone this line would push the age into the ring.
+                if (hub.date != null && side >= MIN_FULL_HUB) {
+                    Text(
+                        hub.date, color = DialColors.Ink.copy(alpha = 0.7f), fontSize = size(0.034f, 15f, 26f), lineHeight = size(0.042f, 19f, 32f),
+                        fontFamily = typography.serif, maxLines = 1, textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height((side * 0.018f).dp))
             }
         }
         Box(Modifier.width(96.dp).height(1.dp).background(DialColors.Ink.copy(alpha = 0.15f)))
@@ -276,14 +318,45 @@ private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography
                     }
                     Spacer(Modifier.height((side * 0.018f).dp))
                 }
-                // On a phone the ring leaves no room for a last line.
-                hub.footer?.takeIf { side >= MIN_FOOTER_SIDE }?.let { Quiet(it, size(0.019f, 11f, 15f), typography, 0.35f) }
+                // Nor is there room there for a last line.
+                hub.footer?.takeIf { side >= MIN_FULL_HUB }?.let { Quiet(it, size(0.019f, 11f, 15f), typography, 0.35f) }
             }
         }
     }
 }
 
-private const val MIN_FOOTER_SIDE = 480f
+/** The least side, in dp, of a dial whose hub has room for all its lines. */
+private const val MIN_FULL_HUB = 480f
+
+/** A touched milestone, in the hub's place: how far off it is, its name, its date. All of it is the way in. */
+@Composable
+private fun MilestoneHub(m: LifeDialMilestone, openLabel: String?, side: Float, typography: DayDialTypography, modifier: Modifier, onOpen: () -> Unit) {
+    fun size(share: Float, least: Float, most: Float) = (side * share).coerceIn(least, most).sp
+    Column(
+        modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+            .padding(horizontal = (side * 0.02f).dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size((side * 0.016f).coerceIn(8f, 13f).dp).background(m.color, CircleShape))
+        Spacer(Modifier.height((side * 0.02f).dp))
+        Text(
+            m.title, color = DialColors.Ink, fontSize = size(0.056f, 20f, 44f), lineHeight = size(0.068f, 25f, 54f),
+            fontFamily = typography.serif, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height((side * 0.012f).dp))
+        if (m.dateText.isNotEmpty()) Quiet(m.dateText, size(0.024f, 13f, 19f), typography, 0.7f)
+        if (m.distance.isNotEmpty()) {
+            Text(
+                m.distance, color = DialColors.Ink.copy(alpha = 0.6f), fontSize = size(0.026f, 14f, 20f), fontFamily = typography.serif,
+                fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, maxLines = 1,
+            )
+        }
+        if (openLabel != null) {
+            Spacer(Modifier.height((side * 0.024f).dp))
+            Quiet(openLabel, size(0.019f, 11f, 15f), typography, 0.45f)
+        }
+    }
+}
 
 @Composable
 private fun Quiet(text: String, size: androidx.compose.ui.unit.TextUnit, typography: DayDialTypography, alpha: Float) =

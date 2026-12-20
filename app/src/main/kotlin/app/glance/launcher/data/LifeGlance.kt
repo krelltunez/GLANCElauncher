@@ -56,7 +56,7 @@ data class Anniversary(val milestone: Milestone, val yearsAgo: Int, val age: Int
  */
 object LifeGlance {
     const val DEFAULT_CATEGORY = "personal"
-    /** lifeGLANCE's brand amber, its accent on a dark ground. */
+    /** lifeGLANCE's amber, its Personal category's colour: for a row that came without one. */
     const val AMBER = "#C8A96E"
 
     /** [draft] as the milestone lifeGLANCE will make of it: in the Personal category, which is what it gives one that names none. */

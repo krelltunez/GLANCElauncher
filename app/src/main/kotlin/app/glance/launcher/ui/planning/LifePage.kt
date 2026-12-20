@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -66,7 +67,8 @@ import java.util.Locale
  * lifeGLANCE's page, right of Home (D88): the long view. Home's own layout, the dial full height
  * with a column beside it, so a swipe turns the day into the year in the same place; a window
  * that is not landscape gets the dial over the column, scrolling. Everything on it comes from the
- * snapshot's dates; a tap on a milestone or a chapter opens it in lifeGLANCE.
+ * snapshot's dates. A tap on a card's milestone or on a chapter opens it in lifeGLANCE; one on the
+ * ring's milestones shows it in the hub first.
  */
 @Composable
 internal fun LifePage(controller: LauncherController, modifier: Modifier) {
@@ -86,7 +88,13 @@ internal fun LifePage(controller: LauncherController, modifier: Modifier) {
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         PlanningHeader(GlanceApp.LIFEGLANCE, controller)
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { LifeCards(d, today) }
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val room = constraints.maxHeight
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                                FilledCards(d, today, room)
+                                CardsFoot()
+                            }
+                        }
                     }
                 }
             }
@@ -96,9 +104,34 @@ internal fun LifePage(controller: LauncherController, modifier: Modifier) {
             OneColumn(GlanceApp.LIFEGLANCE, controller, compact, rememberScrollState()) {
                 LifeDialPanel(d, today, Modifier.fillMaxWidth().height(side))
                 Spacer(Modifier.height(16.dp))
-                LifeCards(d, today)
+                LifeCards(d, today, RECENTLY)
+                CardsFoot()
             }
         }
+    }
+}
+
+/** Room for the last card to scroll clear of the page indicator. */
+@Composable
+private fun CardsFoot() = Spacer(Modifier.height(24.dp))
+
+/**
+ * The cards beside the dial, with Recently as long as [room] px allows: the other two say all they
+ * have to, and this one takes what they leave, up to [RECENTLY_MOST]. With no room to spare it
+ * keeps its [RECENTLY] and the column scrolls. Measured, since a title can take two lines.
+ */
+@Composable
+private fun FilledCards(d: LifeGlanceData, today: LocalDate, room: Int) {
+    val most = remember(d, today) { LifeGlance.recently(d, today, RECENTLY_MOST).size }
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        var rows = maxOf(most, RECENTLY)
+        var cards = subcompose(rows) { LifeCards(d, today, rows) }.map { it.measure(constraints) }
+        while (rows > RECENTLY && cards.maxOf { it.height } > room) {
+            rows--
+            val n = rows
+            cards = subcompose(n) { LifeCards(d, today, n) }.map { it.measure(constraints) }
+        }
+        layout(constraints.maxWidth, cards.maxOf { it.height }) { cards.forEach { it.place(0, 0) } }
     }
 }
 
@@ -109,7 +142,7 @@ private fun LifeDialPanel(d: LifeGlanceData, today: LocalDate, modifier: Modifie
     Box(modifier.clip(RoundedCornerShape(20.dp)).background(DialColors.Face), contentAlignment = Alignment.Center) {
         LifeDial(
             state, Modifier.fillMaxSize().padding(6.dp), DayDialTypography(serif = LoraFamily),
-            onMilestoneTap = { GlanceIntents.openMilestone(context, it) },
+            onMilestoneOpen = { GlanceIntents.openMilestone(context, it) },
             onChapterTap = { GlanceIntents.openChapter(context, it) },
         )
     }
@@ -123,23 +156,34 @@ internal fun lifeDialState(d: LifeGlanceData, today: LocalDate): LifeDialState {
         today = today,
         chapters = d.chapters.map { LifeDialChapter(it.id, it.title, it.start, it.end, hexColor(it.colorHex)) },
         milestones = d.milestones.filter { it.precision != Precision.YEAR }
-            .map { LifeDialMilestone(it.id, it.title, it.date, wholeMonth = it.precision == Precision.MONTH, hexColor(it.colorHex)) },
+            .map {
+                LifeDialMilestone(
+                    it.id, it.title, it.date, wholeMonth = it.precision == Precision.MONTH, hexColor(it.colorHex),
+                    dateText = LifeGlance.dateText(it), distance = LifeGlance.relative(it, today),
+                )
+            },
         hub = LifeDialHub(
             age = age?.let { if (it == 1) "1 YEAR OLD" else "$it YEARS OLD" },
+            date = monthAndDay(today),
             chapterId = current?.id,
             chapterTitle = current?.title,
             chapterLength = current?.let { LifeGlance.runningLength(it.start, today) },
             footer = LifeGlance.daysLeftText(today),
+            openLabel = "Open in lifeGLANCE",
         ),
     )
 }
 
+private fun monthAndDay(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault()))
+
 private const val COMING_UP = 3
+/** Recently's rows: these at least, and up to the most where there is room beside the dial. */
 private const val RECENTLY = 2
+private const val RECENTLY_MOST = 5
 
 /** On this day, Coming up, Recently: an empty one is left out, except On this day, which says so. */
 @Composable
-private fun LifeCards(d: LifeGlanceData, today: LocalDate) {
+private fun LifeCards(d: LifeGlanceData, today: LocalDate, recentRows: Int) {
     val context = LocalContext.current
     if (d.milestones.isEmpty()) {
         EmptyLife(d)
@@ -147,13 +191,13 @@ private fun LifeCards(d: LifeGlanceData, today: LocalDate) {
     }
     val onThisDay = remember(d, today) { LifeGlance.onThisDay(d, today) }
     val comingUp = remember(d, today) { LifeGlance.comingUp(d, today, COMING_UP) }
-    val recently = remember(d, today) { LifeGlance.recently(d, today, RECENTLY) }
+    val recently = remember(d, today, recentRows) { LifeGlance.recently(d, today, recentRows) }
     val open = { m: Milestone -> GlanceIntents.openMilestone(context, m.id) }
     val c = GlanceTheme.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LifeCard("On this day") {
             Text(
-                today.format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())),
+                monthAndDay(today),
                 color = c.text, fontFamily = LoraFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 34.sp,
             )
             if (onThisDay.isEmpty()) {
@@ -173,8 +217,6 @@ private fun LifeCards(d: LifeGlanceData, today: LocalDate) {
         if (recently.isNotEmpty()) {
             LifeCard("Recently") { for (m in recently) MilestoneRow(m, LifeGlance.dateText(m), LifeGlance.relative(m, today), open) }
         }
-        // Room for the last card to scroll clear of the page indicator.
-        Spacer(Modifier.height(24.dp))
     }
 }
 

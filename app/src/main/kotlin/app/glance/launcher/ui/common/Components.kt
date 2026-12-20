@@ -173,9 +173,9 @@ val ThingGlanceSky = Color(0xFF0284C7)
 val ThingGlanceSkyDark = Color(0xFF38BDF8)
 
 /**
- * lifeGLANCE's wordmark: "life" in the text colour, "GLANCE" bold italic, as in that app. Its own
- * is in a typewriter face the launcher does not carry and an indigo too dark for a dark theme, so
- * it is in Lora here, the page's type, and in the app's amber accent.
+ * lifeGLANCE's wordmark: "life" in the text colour, "GLANCE" bold italic in its indigo, as in
+ * that app. Its typewriter face is not one the launcher carries, so it is in Lora here, the
+ * page's type.
  */
 @Composable
 fun LifeGlanceWordmark(modifier: Modifier = Modifier, size: Dp = 18.dp) {
@@ -186,13 +186,17 @@ fun LifeGlanceWordmark(modifier: Modifier = Modifier, size: Dp = 18.dp) {
     }
 }
 
-/** lifeGLANCE's amber: its accent on a light theme, and on a dark one (its `index.css`). */
-val LifeGlanceAmber = Color(0xFF7D5D22)
-val LifeGlanceAmberDark = Color(0xFFC8A96E)
+/**
+ * lifeGLANCE's indigo (its `index.css`). The app's own for a dark theme, #3D3580, all but vanishes
+ * on the launcher's dark surfaces (1.4:1 on a card), so there it is the same hue, light enough to
+ * read as text (4.5:1).
+ */
+val LifeGlanceIndigo = Color(0xFF423A88)
+val LifeGlanceIndigoDark = Color(0xFF8D83E2)
 
 @Composable
 @androidx.compose.runtime.ReadOnlyComposable
-fun lifeAccent(): Color = if (GlanceTheme.colors.isDark) LifeGlanceAmberDark else LifeGlanceAmber
+fun lifeAccent(): Color = if (GlanceTheme.colors.isDark) LifeGlanceIndigoDark else LifeGlanceIndigo
 
 /** lastGLANCE brand green. */
 val LastGlanceGreen = Color(0xFF3DDC84)

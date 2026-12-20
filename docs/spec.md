@@ -212,9 +212,11 @@ open the app once.
 (`:lifedial`), the year with January 1 at the top, and beside it On this day, Coming up and
 Recently. Chapters are bands round the year, solid where lived and dashed ahead; milestones are
 dots on the bezel, or an arc over the month for one known only by its month. The hub has the
-age, the year, the current chapter and the days left. A milestone, a band or the hub's chapter
-opens the same thing in lifeGLANCE. No "+": a milestone is added from search. In landscape the
-dial has Home's size and place; elsewhere it sits over the cards.
+age, the year, the date, the current chapter and the days left. A milestone touched on the ring
+shows in the hub for eight seconds, and a touch there opens it in lifeGLANCE; a card's milestone,
+a band and the hub's chapter open at once. Recently takes the room the other cards leave, two to
+five. No "+": a milestone is added from search. In landscape the dial has Home's size and place;
+elsewhere it sits over the cards.
 
 **Tablet landscape**: the header across the top and two columns under it, each scrolling on
 its own. dayGLANCE: month and agenda on the left, Goals and Projects on the right. lastGLANCE:

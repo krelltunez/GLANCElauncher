@@ -1124,3 +1124,10 @@ entries by number, so the numbers never change. Files and pull requests named "i
     The other two are a sample in any case and say nothing. A small window, a split screen mostly, has
     no room for this and scrolls as a phone does. The cards stop above the page indicator wherever it
     would cover them.
+
+90. **Home's header drops the name when it is tight.** lifeGLANCE's icon was the fourth in the
+    header, and on a narrow phone, or with larger text, that left no room for the Settings button
+    at the end of the row, the only way into Settings. Now the wordmark is drawn only where the
+    whole row fits. Where it does not, the icons move to the start in its place and the lock and
+    Settings stay at the end. It goes by the room, not by the device: a wide phone or one with
+    fewer of the apps keeps the name.

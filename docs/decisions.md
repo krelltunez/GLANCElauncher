@@ -1083,7 +1083,7 @@ entries by number, so the numbers never change. Files and pull requests named "i
     the bezel, filled once past, the latest one picked out; one known only by month is an arc
     over that month, and one known only by year is left to the cards. The hub has the age, the
     year, the date, the chapter begun last of those running and the days left. A small dial leaves
-    out the date and the days left.
+    out the days left.
 
     A milestone touched on the ring shows in the hub first, as a block does on the Day Dial: a
     dot has no name on it, and a wrong one should not cost a trip to another app. A touch on the

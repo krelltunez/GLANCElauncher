@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -277,8 +278,13 @@ private fun DrawScope.drawMilestone(c: Float, s: Float, m: LifeDialMilestone, st
 private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography, onChapterTap: (String) -> Unit, modifier: Modifier) {
     val hub = state.hub
     fun size(share: Float, least: Float, most: Float) = (side * share).coerceIn(least, most).sp
+    val full = side >= MIN_FULL_HUB
+    val dateLine = size(0.042f, 19f, 32f)
+    // The age is as high as a phone's ring lets it be, so there the date moves what follows it down.
+    val drop = if (full || hub.date == null) 0f else with(LocalDensity.current) { dateLine.toDp().value } / side
+    var titleLines by remember(hub.chapterTitle) { mutableIntStateOf(1) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(0.52f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.weight(0.52f + drop).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (hub.age != null) {
                     Text(
@@ -290,10 +296,9 @@ private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography
                     state.today.year.toString(), color = DialColors.Ink, fontSize = size(0.125f, 40f, 96f), lineHeight = size(0.145f, 46f, 112f),
                     fontFamily = typography.serif, fontWeight = FontWeight.Medium, maxLines = 1,
                 )
-                // On a phone this line would push the age into the ring.
-                if (hub.date != null && side >= MIN_FULL_HUB) {
+                if (hub.date != null) {
                     Text(
-                        hub.date, color = DialColors.Ink.copy(alpha = 0.7f), fontSize = size(0.034f, 15f, 26f), lineHeight = size(0.042f, 19f, 32f),
+                        hub.date, color = DialColors.Ink.copy(alpha = 0.7f), fontSize = size(0.034f, 15f, 26f), lineHeight = dateLine,
                         fontFamily = typography.serif, maxLines = 1, textAlign = TextAlign.Center,
                     )
                 }
@@ -301,7 +306,7 @@ private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography
             }
         }
         Box(Modifier.width(96.dp).height(1.dp).background(DialColors.Ink.copy(alpha = 0.15f)))
-        Box(Modifier.weight(0.48f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.weight(0.48f - drop).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height((side * 0.022f).dp))
                 val title = hub.chapterTitle
@@ -313,13 +318,15 @@ private fun Hub(state: LifeDialState, side: Float, typography: DayDialTypography
                         Text(
                             title, color = DialColors.Ink.copy(alpha = 0.88f), fontSize = size(0.036f, 16f, 28f), lineHeight = size(0.044f, 20f, 34f),
                             fontFamily = typography.serif, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { titleLines = it.lineCount },
                         )
-                        hub.chapterLength?.let { Quiet(it, size(0.021f, 12f, 17f), typography, 0.5f) }
+                        // Under a title of two lines, a phone's ring is already too near.
+                        hub.chapterLength?.takeIf { full || titleLines == 1 }?.let { Quiet(it, size(0.021f, 12f, 17f), typography, 0.5f) }
                     }
                     Spacer(Modifier.height((side * 0.018f).dp))
                 }
-                // Nor is there room there for a last line.
-                hub.footer?.takeIf { side >= MIN_FULL_HUB }?.let { Quiet(it, size(0.019f, 11f, 15f), typography, 0.35f) }
+                // Nor has a phone room for a last line.
+                hub.footer?.takeIf { full }?.let { Quiet(it, size(0.019f, 11f, 15f), typography, 0.35f) }
             }
         }
     }

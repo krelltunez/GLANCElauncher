@@ -222,4 +222,11 @@ class LifeGeometryTest {
         assertEquals("roof", at(long, long.dayMid(LocalDate.of(2024, 5, 15))))
         assertEquals("sabbatical", at(long, long.dayMid(LocalDate.of(2024, 10, 20))))
     }
+
+    @Test
+    fun `a title shrinks only for a word too wide, and only so far`() {
+        assertEquals(1f, LifeGeometry.titleScale(100, 100))
+        assertEquals(0.784f, LifeGeometry.titleScale(125, 100), 0.001f)
+        assertEquals(0.5f, LifeGeometry.titleScale(900, 100))
+    }
 }

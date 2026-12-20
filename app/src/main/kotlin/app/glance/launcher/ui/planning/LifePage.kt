@@ -113,7 +113,7 @@ internal fun LifePage(controller: LauncherController, modifier: Modifier) {
                 OneColumn(GlanceApp.LIFEGLANCE, controller, compact, rememberScrollState()) {
                     LifeDialPanel(d, controller, Modifier.fillMaxWidth().height(side))
                     Spacer(Modifier.height(16.dp))
-                    LifeCards(d, today, LifeRows(Int.MAX_VALUE, COMING_UP, RECENTLY))
+                    LifeCards(d, today, LifeRows(Int.MAX_VALUE, COMING_UP, RECENTLY_SCROLLING))
                     Spacer(Modifier.height(PillClearance))
                 }
             }
@@ -269,6 +269,8 @@ private const val COMING_UP = 3
 /** Recently's rows: as a rule, and the most it has where there is room to spare. */
 private const val RECENTLY = 2
 private const val RECENTLY_MOST = 5
+/** Where the page scrolls there is always room, so it has as many as Coming up. */
+private const val RECENTLY_SCROLLING = 3
 
 /** How many milestones each card lists; a card with none is left out, except On this day. */
 internal data class LifeRows(val onThisDay: Int, val comingUp: Int, val recently: Int) {

@@ -419,10 +419,11 @@ private fun HubArrow(back: Boolean, label: String, side: Float, modifier: Modifi
 private fun ChapterHub(chapter: LifeDialChapter, openLabel: String?, side: Float, typography: DayDialTypography, modifier: Modifier, onOpen: () -> Unit) {
     fun size(share: Float, least: Float, most: Float) = (side * share).coerceIn(least, most).sp
     val full = side >= MIN_FULL_HUB
+    // Clear of the arrows, which are beside the middle of it. On a phone the title is above them and has the whole width.
+    val inset = (side * (HUB_WIDTH / 2 - ARROW_AT)).dp + (if (full) 22.dp else 12.dp) - 8.dp
     Column(
         modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
-            // Clear of the arrows, which are beside the middle of it.
-            .padding(horizontal = (side * (HUB_WIDTH / 2 - ARROW_AT)).dp + if (full) 22.dp else 12.dp),
+            .padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         if (chapter.ages != null) {
@@ -432,18 +433,35 @@ private fun ChapterHub(chapter: LifeDialChapter, openLabel: String?, side: Float
             )
             Spacer(Modifier.height((side * 0.02f).dp))
         }
-        Text(
-            chapter.title, color = DialColors.Ink, fontSize = size(0.056f, 20f, 44f), lineHeight = size(0.068f, 25f, 54f),
-            fontFamily = typography.serif, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, maxLines = if (full) 3 else 2, overflow = TextOverflow.Ellipsis,
-            style = balanced(),
-        )
+        HubTitle(chapter.title, side, typography, FontStyle.Italic, maxLines = if (full) 3 else 2, Modifier.padding(horizontal = if (full) inset else 0.dp))
         Spacer(Modifier.height((side * 0.016f).dp))
-        if (chapter.dates.isNotEmpty()) Quiet(chapter.dates, size(0.024f, 12f, 19f), typography, 0.7f)
-        if (chapter.length.isNotEmpty()) Quiet(chapter.length, size(0.021f, 12f, 17f), typography, 0.5f)
+        if (chapter.dates.isNotEmpty()) Quiet(chapter.dates, size(0.024f, 12f, 19f), typography, 0.7f, Modifier.padding(horizontal = inset))
+        if (chapter.length.isNotEmpty()) Quiet(chapter.length, size(0.021f, 12f, 17f), typography, 0.5f, Modifier.padding(horizontal = inset))
         if (full && openLabel != null) {
             Spacer(Modifier.height((side * 0.024f).dp))
             Quiet(openLabel, size(0.019f, 11f, 15f), typography, 0.45f)
         }
+    }
+}
+
+/**
+ * The name of what the hub shows. Smaller where one of its words is wider than the hub, which would
+ * otherwise be cut in two.
+ */
+@Composable
+private fun HubTitle(text: String, side: Float, typography: DayDialTypography, slant: FontStyle, maxLines: Int, modifier: Modifier = Modifier) {
+    val size = (side * 0.056f).coerceIn(20f, 44f)
+    val measurer = rememberTextMeasurer()
+    val style = balanced().merge(TextStyle(fontSize = size.sp, fontFamily = typography.serif, fontStyle = slant, fontWeight = if (slant == FontStyle.Italic) FontWeight.Normal else FontWeight.Medium))
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val fit = remember(text, style, constraints.maxWidth) {
+            val widest = text.split(' ').maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+            LifeGeometry.titleScale(widest, constraints.maxWidth)
+        }
+        Text(
+            text, color = DialColors.Ink, style = style, fontSize = (size * fit).sp, lineHeight = (size * fit * 1.22f).sp,
+            textAlign = TextAlign.Center, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -458,10 +476,7 @@ private fun MilestoneHub(m: LifeDialMilestone, openLabel: String?, side: Float, 
     ) {
         Box(Modifier.size((side * 0.016f).coerceIn(8f, 13f).dp).background(m.color, CircleShape))
         Spacer(Modifier.height((side * 0.02f).dp))
-        Text(
-            m.title, color = DialColors.Ink, fontSize = size(0.056f, 20f, 44f), lineHeight = size(0.068f, 25f, 54f),
-            fontFamily = typography.serif, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-        )
+        HubTitle(m.title, side, typography, FontStyle.Normal, maxLines = 3)
         Spacer(Modifier.height((side * 0.012f).dp))
         if (m.dateText.isNotEmpty()) Quiet(m.dateText, size(0.024f, 13f, 19f), typography, 0.7f)
         if (m.distance.isNotEmpty()) {
@@ -478,8 +493,8 @@ private fun MilestoneHub(m: LifeDialMilestone, openLabel: String?, side: Float, 
 }
 
 @Composable
-private fun Quiet(text: String, size: androidx.compose.ui.unit.TextUnit, typography: DayDialTypography, alpha: Float) =
-    Text(text, color = DialColors.Ink.copy(alpha = alpha), fontSize = size, fontFamily = typography.sans, textAlign = TextAlign.Center, maxLines = 2, style = balanced())
+private fun Quiet(text: String, size: androidx.compose.ui.unit.TextUnit, typography: DayDialTypography, alpha: Float, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = DialColors.Ink.copy(alpha = alpha), fontSize = size, fontFamily = typography.sans, textAlign = TextAlign.Center, maxLines = 2, style = balanced())
 
 /** Two lines share their words, so that a year is not left alone on the second. */
 @Composable

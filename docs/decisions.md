@@ -1158,4 +1158,8 @@ entries by number, so the numbers never change. Files and pull requests named "i
     chapter, so both are drawn and touched by the same code.
 
     On a phone the hub's text follows the system's text size only to 115%: past that it ran into
-    the ring, in either view.
+    the ring, in either view. A title's words are never cut in two: one wider than the hub makes
+    the whole title smaller.
+
+    A phone's Recently has three, as many as its Coming up. It was two, the least a tablet shows
+    where everything has to fit, and a page that scrolls has no need to stop there.

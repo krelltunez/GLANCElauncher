@@ -54,6 +54,12 @@ data class Ring(val start: LocalDate, val end: LocalDate, val chapter: LifeDialC
 object LifeGeometry {
     const val TURN = MINUTES_PER_DAY
 
+    /**
+     * How much of its usual size the hub's title takes so that its [widest] word fits in [room], with
+     * a hair over for rounding. Never under half: past that a word is cut after all.
+     */
+    fun titleScale(widest: Int, room: Int): Float = if (widest <= room) 1f else (room * 0.98f / widest).coerceAtLeast(0.5f)
+
     /** Where the milestones sit: the bezel, outside the chapters. */
     const val R_MILESTONE = DialGeometry.R_BEZEL
     /** Month names, a little inside the Day Dial's hour labels, since they are wider. */

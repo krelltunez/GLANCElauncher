@@ -220,7 +220,7 @@ milestones, the chapters beside it inside, and its ages, dates and length in the
 nothing scrolls (D89): the cards list what fits, On this day ending with "+2 more" where it is cut
 short, and Recently takes room to spare, two to five. In landscape the dial has Home's size and
 place; in portrait it is over the cards, On this day beside the other two. A phone has the dial
-over one scrolling column.
+over one scrolling column, with three in Coming up and three in Recently.
 
 **Tablet landscape**: the header across the top and two columns under it, each scrolling on
 its own. dayGLANCE: month and agenda on the left, Goals and Projects on the right. lastGLANCE:

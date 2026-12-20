@@ -5,6 +5,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -61,7 +64,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
@@ -170,12 +176,12 @@ fun LifeDial(
         CompositionLocalProvider(LocalDensity provides Density(density.density, textScale)) {
             if (selected != null) {
                 // A disc, not the hub's whole height: the top and bottom of that are the ring's.
-                MilestoneHub(selected, state.hub.openLabel, side.value, typography, Modifier.size(side * HUB_WIDTH).clip(CircleShape)) {
+                MilestoneHub(selected, state.hub.openLabel, side.value, typography, Modifier.size(side * HUB_DISC).clip(CircleShape)) {
                     selectedId = null
                     onMilestoneOpen(selected.id)
                 }
             } else {
-                if (chapter != null) ChapterHub(chapter, state.hub.openLabel, side.value, typography, Modifier.size(side * HUB_WIDTH).clip(CircleShape)) { onChapterTap(chapter.id) }
+                if (chapter != null) ChapterHub(chapter, state.hub.openLabel, side.value, typography, Modifier.size(side * HUB_DISC).clip(CircleShape)) { onChapterTap(chapter.id) }
                 else Hub(state, side.value, typography, onChapterTap, Modifier.width(side * HUB_WIDTH).height(side))
                 if (order.isNotEmpty()) {
                     fun to(by: Int) = onView(LifeGeometry.step(state.chapters, state.today, chapter?.id, by))
@@ -184,6 +190,7 @@ fun LifeDial(
                     HubArrow(back = true, "Earlier chapter", side.value, Modifier.offset(-side * ARROW_AT, y)) { to(1) }
                     HubArrow(back = false, "Later chapter", side.value, Modifier.offset(side * ARROW_AT, y)) { to(-1) }
                 }
+                if (chapter != null) ReturnPill("Back to ${state.today.year}", side.value, typography, Modifier.offset(y = side * RETURN_AT)) { onView(null) }
             }
         }
     }
@@ -195,8 +202,15 @@ private val TOUCH_REACH = 24.dp
 private const val SELECTION_MS = 8_000L
 /** The hub's share of the dial: inside the innermost chapter lane. */
 private const val HUB_WIDTH = 0.48f
+/** The disc a chapter or a milestone is drawn in, and is touched in: as wide as the innermost lane allows, so that its edge cuts no text. */
+private const val HUB_DISC = 0.51f
+/** The widest a title is on a phone, whose hub it nearly fills: the disc is narrower than its middle where a second line puts the first. */
+private const val SMALL_TITLE_WIDTH = 0.39f
 /** How far from the middle the hub's arrows are, as a share of the dial. */
 private const val ARROW_AT = 0.2f
+/** How far below the middle the way back to the year is, and how far above it a chapter's own lines may begin: where the ring leaves them width enough. */
+private const val RETURN_AT = 0.198f
+private const val CHAPTER_TOP = 0.215f
 
 // region the ring
 
@@ -414,32 +428,71 @@ private fun HubArrow(back: Boolean, label: String, side: Float, modifier: Modifi
     }
 }
 
-/** A chapter in its own view: the user's ages, its name, its dates and how long it was. All of it opens the chapter. */
+/**
+ * A chapter in its own view: the user's ages, its name, its dates and how long it was, over the way
+ * back to the year. All of it opens the chapter. Where there is no room for every line, the words
+ * that say so go first, then the length, which the dates give anyway.
+ */
 @Composable
 private fun ChapterHub(chapter: LifeDialChapter, openLabel: String?, side: Float, typography: DayDialTypography, modifier: Modifier, onOpen: () -> Unit) {
+    val full = side >= MIN_FULL_HUB
+    SubcomposeLayout(
+        modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = openLabel, role = Role.Button, onClick = onOpen),
+    ) { constraints ->
+        val top = constraints.maxHeight / 2 - (side * CHAPTER_TOP).dp.roundToPx()
+        val bottom = constraints.maxHeight / 2 + ((side * RETURN_AT).dp - returnPillHeight(full) / 2 - 4.dp).roundToPx()
+        fun lines(open: Boolean, length: Boolean) = subcompose(open to length) {
+            ChapterLines(chapter, openLabel.takeIf { open }, length, side, typography)
+        }.single().measure(constraints.copy(minHeight = 0))
+        var placed = lines(open = full, length = true)
+        if (placed.height > bottom - top && full) placed = lines(open = false, length = true)
+        if (placed.height > bottom - top) placed = lines(open = false, length = false)
+        layout(constraints.maxWidth, constraints.maxHeight) { placed.place(0, top + (bottom - top - placed.height) / 2) }
+    }
+}
+
+@Composable
+private fun ChapterLines(chapter: LifeDialChapter, openLabel: String?, length: Boolean, side: Float, typography: DayDialTypography) {
     fun size(share: Float, least: Float, most: Float) = (side * share).coerceIn(least, most).sp
     val full = side >= MIN_FULL_HUB
     // Clear of the arrows, which are beside the middle of it. On a phone the title is above them and has the whole width.
-    val inset = (side * (HUB_WIDTH / 2 - ARROW_AT)).dp + (if (full) 22.dp else 12.dp) - 8.dp
-    Column(
-        modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
+    val inset = (side * (HUB_DISC / 2 - ARROW_AT)).dp + (if (full) 22.dp else 12.dp) - 8.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (chapter.ages != null) {
             Text(
-                chapter.ages, color = DialColors.Ink.copy(alpha = 0.45f), fontSize = size(0.018f, 10f, 15f), letterSpacing = if (full) 0.3.em else 0.16.em,
-                fontFamily = typography.sans, maxLines = 1, textAlign = TextAlign.Center,
+                chapter.ages, color = DialColors.Ink.copy(alpha = 0.45f), fontSize = size(0.018f, 10f, 15f), letterSpacing = if (full) 0.3.em else 0.12.em,
+                fontFamily = typography.sans, maxLines = 1, textAlign = TextAlign.Center, style = balanced(),
             )
-            Spacer(Modifier.height((side * 0.02f).dp))
+            Spacer(Modifier.height((side * 0.018f).dp))
         }
-        HubTitle(chapter.title, side, typography, FontStyle.Italic, maxLines = if (full) 3 else 2, Modifier.padding(horizontal = if (full) inset else 0.dp))
+        HubTitle(chapter.title, side, typography, FontStyle.Italic, maxLines = if (full) 3 else 2, if (full) Modifier.padding(horizontal = inset) else Modifier.widthIn(max = (side * SMALL_TITLE_WIDTH).dp))
         Spacer(Modifier.height((side * 0.016f).dp))
         if (chapter.dates.isNotEmpty()) Quiet(chapter.dates, size(0.024f, 12f, 19f), typography, 0.7f, Modifier.padding(horizontal = inset))
-        if (chapter.length.isNotEmpty()) Quiet(chapter.length, size(0.021f, 12f, 17f), typography, 0.5f, Modifier.padding(horizontal = inset))
-        if (full && openLabel != null) {
-            Spacer(Modifier.height((side * 0.024f).dp))
+        if (length && chapter.length.isNotEmpty()) Quiet(chapter.length, size(0.021f, 12f, 17f), typography, 0.5f, Modifier.padding(horizontal = inset))
+        if (openLabel != null) {
+            Spacer(Modifier.height((side * 0.02f).dp))
             Quiet(openLabel, size(0.019f, 11f, 15f), typography, 0.45f)
+        }
+    }
+}
+
+private fun returnPillHeight(full: Boolean): Dp = if (full) 32.dp else 24.dp
+
+/** From a chapter, however far back, to the year: at the foot of the hub, in the same place in every chapter. */
+@Composable
+private fun ReturnPill(label: String, side: Float, typography: DayDialTypography, modifier: Modifier, onClick: () -> Unit) {
+    val full = side >= MIN_FULL_HUB
+    // The target is taller than the pill, as the arrows' is.
+    Box(modifier.height(if (full) 48.dp else 40.dp).clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.height(returnPillHeight(full)).background(DialColors.Ink.copy(alpha = 0.08f), CircleShape)
+                .border(1.dp, DialColors.Ink.copy(alpha = 0.16f), CircleShape).padding(horizontal = if (full) 16.dp else 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label, color = DialColors.Ink.copy(alpha = 0.7f), fontSize = if (full) 14.sp else 11.sp, fontFamily = typography.sans,
+                fontWeight = FontWeight.Medium, maxLines = 1, style = balanced(),
+            )
         }
     }
 }
@@ -458,8 +511,10 @@ private fun HubTitle(text: String, side: Float, typography: DayDialTypography, s
             val widest = text.split(' ').maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
             LifeGeometry.titleScale(widest, constraints.maxWidth)
         }
+        // By its drawn size: Android enlarges small text by more than large, so part of an sp size is not that part of its width.
+        val drawn = with(LocalDensity.current) { (size.sp.toPx() * fit).toSp() }
         Text(
-            text, color = DialColors.Ink, style = style, fontSize = (size * fit).sp, lineHeight = (size * fit * 1.22f).sp,
+            text, color = DialColors.Ink, style = style, fontSize = drawn, lineHeight = 1.22.em,
             textAlign = TextAlign.Center, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -471,12 +526,12 @@ private fun MilestoneHub(m: LifeDialMilestone, openLabel: String?, side: Float, 
     fun size(share: Float, least: Float, most: Float) = (side * share).coerceIn(least, most).sp
     Column(
         modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
-            .padding(horizontal = (side * 0.02f).dp),
+            .padding(horizontal = (side * 0.035f).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size((side * 0.016f).coerceIn(8f, 13f).dp).background(m.color, CircleShape))
         Spacer(Modifier.height((side * 0.02f).dp))
-        HubTitle(m.title, side, typography, FontStyle.Normal, maxLines = 3)
+        HubTitle(m.title, side, typography, FontStyle.Normal, maxLines = if (side >= MIN_FULL_HUB) 3 else 2, if (side >= MIN_FULL_HUB) Modifier else Modifier.widthIn(max = (side * SMALL_TITLE_WIDTH).dp))
         Spacer(Modifier.height((side * 0.012f).dp))
         if (m.dateText.isNotEmpty()) Quiet(m.dateText, size(0.024f, 13f, 19f), typography, 0.7f)
         if (m.distance.isNotEmpty()) {
@@ -486,15 +541,31 @@ private fun MilestoneHub(m: LifeDialMilestone, openLabel: String?, side: Float, 
             )
         }
         if (openLabel != null) {
-            Spacer(Modifier.height((side * 0.024f).dp))
+            Spacer(Modifier.height((side * if (side >= MIN_FULL_HUB) 0.024f else 0.012f).dp))
             Quiet(openLabel, size(0.019f, 11f, 15f), typography, 0.45f)
         }
     }
 }
 
+/** A line of two at most, and smaller where it would need a third: a date without its year is a different date. */
 @Composable
-private fun Quiet(text: String, size: androidx.compose.ui.unit.TextUnit, typography: DayDialTypography, alpha: Float, modifier: Modifier = Modifier) =
-    Text(text, modifier, color = DialColors.Ink.copy(alpha = alpha), fontSize = size, fontFamily = typography.sans, textAlign = TextAlign.Center, maxLines = 2, style = balanced())
+private fun Quiet(text: String, size: TextUnit, typography: DayDialTypography, alpha: Float, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val style = balanced().merge(TextStyle(fontSize = size, fontFamily = typography.sans))
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val fitted = remember(text, style, constraints.maxWidth, density) {
+            QUIET_SIZES.map { with(density) { (size.toPx() * it).toSp() } }.let { sizes ->
+                sizes.firstOrNull {
+                    !measurer.measure(text, style.copy(fontSize = it), maxLines = 2, constraints = Constraints(maxWidth = constraints.maxWidth)).hasVisualOverflow
+                } ?: sizes.last()
+            }
+        }
+        Text(text, color = DialColors.Ink.copy(alpha = alpha), style = style, fontSize = fitted, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+private val QUIET_SIZES = listOf(1f, 0.94f, 0.88f, 0.82f, 0.76f, 0.7f)
 
 /** Two lines share their words, so that a year is not left alone on the second. */
 @Composable

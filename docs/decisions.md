@@ -1159,7 +1159,14 @@ entries by number, so the numbers never change. Files and pull requests named "i
 
     On a phone the hub's text follows the system's text size only to 115%: past that it ran into
     the ring, in either view. A title's words are never cut in two: one wider than the hub makes
-    the whole title smaller.
+    the whole title smaller. A date that would need a third line is made smaller too, so that it
+    keeps its year.
+
+    Every chapter has "Back to 2026" (whatever the year is) at the foot of the hub, in the same
+    place each time. The arrows alone made the way back as long as the way there. Back was not
+    used for it, since it goes Home from every page. Where the button and the chapter's lines do not
+    all fit, "Open in lifeGLANCE" goes first (a phone never has it there), then the length, which
+    the dates give anyway.
 
     A phone's Recently has three, as many as its Coming up. It was two, the least a tablet shows
     where everything has to fit, and a page that scrolls has no need to stop there.

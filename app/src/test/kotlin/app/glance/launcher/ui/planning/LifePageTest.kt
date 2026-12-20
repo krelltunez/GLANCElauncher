@@ -43,4 +43,31 @@ class LifePageTest {
             state.milestones.map { Triple(it.id, it.dateText, it.distance) },
         )
     }
+
+    private fun rows(day: Int, ahead: Int, behind: Int) = LifeRows(day, ahead, behind)
+
+    @Test
+    fun `beside the dial, Recently's extra rows go first and Recently itself last`() {
+        assertEquals(
+            listOf(3 to 5, 3 to 4, 3 to 3, 3 to 2, 2 to 2, 2 to 1, 1 to 1, 1 to 0),
+            LifeRows.beside(rows(3, 3, 5)).map { it.comingUp to it.recently },
+        )
+        // Only what there is, each plan once.
+        assertEquals(listOf(1 to 2, 1 to 1, 1 to 0), LifeRows.beside(rows(0, 1, 2)).map { it.comingUp to it.recently })
+        // Nothing ahead: Recently is never given up.
+        assertEquals(listOf(0 to 5, 0 to 4, 0 to 3, 0 to 2, 0 to 1), LifeRows.beside(rows(0, 0, 5)).map { it.comingUp to it.recently })
+    }
+
+    @Test
+    fun `in one column On this day is cut to three before the others lose a row`() {
+        assertEquals(
+            listOf(
+                rows(5, 3, 3), rows(5, 3, 2), rows(4, 3, 2), rows(3, 3, 2), rows(3, 2, 2), rows(3, 2, 1), rows(3, 1, 1), rows(3, 1, 0),
+                rows(2, 1, 0), rows(1, 1, 0),
+            ),
+            LifeRows.column(rows(5, 3, 3)),
+        )
+        assertEquals(LifeRows.ON_THIS_DAY_MOST, LifeRows.column(rows(30, 3, 5)).first().onThisDay)
+        assertEquals(listOf(rows(0, 0, 0)), LifeRows.column(rows(0, 0, 0)))
+    }
 }

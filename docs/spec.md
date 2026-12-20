@@ -214,9 +214,11 @@ Recently. Chapters are bands round the year, solid where lived and dashed ahead;
 dots on the bezel, or an arc over the month for one known only by its month. The hub has the
 age, the year, the date, the current chapter and the days left. A milestone touched on the ring
 shows in the hub for eight seconds, and a touch there opens it in lifeGLANCE; a card's milestone,
-a band and the hub's chapter open at once. Recently takes the room the other cards leave, two to
-five. No "+": a milestone is added from search. In landscape the dial has Home's size and place;
-elsewhere it sits over the cards.
+a band and the hub's chapter open at once. No "+": a milestone is added from search. On a tablet
+nothing scrolls (D89): the cards list what fits, On this day ending with "+2 more" where it is cut
+short, and Recently takes room to spare, two to five. In landscape the dial has Home's size and
+place; in portrait it is over the cards, On this day beside the other two. A phone has the dial
+over one scrolling column.
 
 **Tablet landscape**: the header across the top and two columns under it, each scrolling on
 its own. dayGLANCE: month and agenda on the left, Goals and Projects on the right. lastGLANCE:

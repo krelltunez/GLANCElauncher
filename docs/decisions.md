@@ -1109,3 +1109,18 @@ entries by number, so the numbers never change. Files and pull requests named "i
     today. A future year with no "in" before it stays in the title ("Blade Runner 2049"). Spoken,
     "add..." with this chip makes a milestone, while "add a task" and "remind me to" still make a
     task.
+
+89. **The lifeGLANCE page on a tablet never scrolls.** Home does not, and a page meant to be
+    looked at should not hide part of itself. A phone's has one column and does.
+
+    Portrait is the dial over the cards, On this day beside Coming up and Recently. The cards are
+    measured and the dial has the rest, but never less than 80% of the window's width, about what
+    it has in landscape: past that the cards lose rows instead. Where both fit, Recently grows
+    into the height the dial cannot use.
+
+    What gives way is the same either way up: first Recently's rows beyond two, then On this day's
+    beyond three (landscape only, where the cards share a column), then one at a time from Coming
+    up and Recently. On this day says how many more there are, and a touch on that opens the app.
+    The other two are a sample in any case and say nothing. A small window, a split screen mostly, has
+    no room for this and scrolls as a phone does. The cards stop above the page indicator wherever it
+    would cover them.

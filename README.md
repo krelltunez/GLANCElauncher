@@ -47,7 +47,7 @@ portrait.
 - **Your life, a swipe the other way.** With lifeGLANCE installed, the page right of Home draws the
   year as a dial, with your chapters around it and your milestones on its edge, beside what
   happened on this day, what is coming up and what was recent. Arrows on the dial step back
-  through your chapters, one at a time, and a button returns to the year.
+  through your chapters, one at a time, and a return arrow goes back to the year.
 - **Search and quick capture.** One search for apps, app shortcuts, Settings pages, contacts (if
   you allow it), your dayGLANCE tasks, projects and goals, and your lastGLANCE chores and people.
   It also does sums and ends with a web search. Typing a task in dayGLANCE's quick-add grammar

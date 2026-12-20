@@ -55,9 +55,9 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         // ./build-release.sh asks for the versionCode and passes -PversionCode=N, so an upload
         // needs no commit. The literal is the fallback for builds without it (dev builds), kept at
-        // the last code uploaded to Play (30), so a fresh checkout's script suggests the next one,
+        // the last code uploaded to Play (31), so a fresh checkout's script suggests the next one,
         // and a dev build installs over the Play build without a downgrade error.
-        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 30
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 31
         versionName = "1.2.0"
     }
 

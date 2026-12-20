@@ -5,7 +5,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -190,7 +190,7 @@ fun LifeDial(
                     HubArrow(back = true, "Earlier chapter", side.value, Modifier.offset(-side * ARROW_AT, y)) { to(1) }
                     HubArrow(back = false, "Later chapter", side.value, Modifier.offset(side * ARROW_AT, y)) { to(-1) }
                 }
-                if (chapter != null) ReturnPill("Back to ${state.today.year}", side.value, typography, Modifier.offset(y = side * RETURN_AT)) { onView(null) }
+                if (chapter != null) ReturnArrow("Back to ${state.today.year}", side.value, Modifier.offset(y = side * RETURN_AT)) { onView(null) }
             }
         }
     }
@@ -410,22 +410,43 @@ private fun dateLineHeight(side: Float): Float = (side * 0.042f).coerceIn(19f, 3
 private fun hubLine(hub: LifeDialHub, side: Float, fontScale: Float): Float =
     if (side >= MIN_FULL_HUB || hub.date == null) 0.52f else 0.52f + dateLineHeight(side) * fontScale / side
 
-/** One of the hub's arrows, the Day Dial's in size and shade, with a touch target larger than it looks. */
+/** One of the hub's arrows, the Day Dial's in size and shade. */
 @Composable
-private fun HubArrow(back: Boolean, label: String, side: Float, modifier: Modifier, onClick: () -> Unit) {
-    val glyph = if (side >= MIN_FULL_HUB) 28.dp else 20.dp
+private fun HubArrow(back: Boolean, label: String, side: Float, modifier: Modifier, onClick: () -> Unit) = HubButton(label, side, modifier, onClick) {
+    val x = size.width * (if (back) 0.60f else 0.40f)
+    val tip = size.width * (if (back) 0.36f else 0.64f)
+    val arrow = Path().apply { moveTo(x, size.height * 0.26f); lineTo(tip, size.height * 0.5f); lineTo(x, size.height * 0.74f) }
+    drawPath(arrow, DialColors.Ink, alpha = 0.35f, style = hubStroke())
+}
+
+/**
+ * From a chapter, however far back, to the year: at the foot of the hub, in the same place in every
+ * chapter. An arrow that turns back on itself, so that it is not taken for the one to the chapter before.
+ */
+@Composable
+private fun ReturnArrow(label: String, side: Float, modifier: Modifier, onClick: () -> Unit) = HubButton(label, side, modifier, onClick) {
+    val w = size.width
+    val arrow = Path().apply {
+        moveTo(w * 0.36f, w * 0.14f); lineTo(w * 0.14f, w * 0.36f); lineTo(w * 0.36f, w * 0.58f)
+        moveTo(w * 0.14f, w * 0.36f); lineTo(w * 0.62f, w * 0.36f)
+        arcTo(Rect(w * 0.38f, w * 0.36f, w * 0.86f, w * 0.84f), -90f, 180f, forceMoveTo = false)
+        lineTo(w * 0.46f, w * 0.84f)
+    }
+    drawPath(arrow, DialColors.Ink, alpha = 0.55f, style = hubStroke())
+}
+
+private fun DrawScope.hubStroke() = Stroke(size.width * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+private fun hubGlyph(side: Float): Dp = if (side >= MIN_FULL_HUB) 28.dp else 20.dp
+
+/** A sign in the hub, with a touch target larger than it looks. */
+@Composable
+private fun HubButton(label: String, side: Float, modifier: Modifier, onClick: () -> Unit, draw: DrawScope.() -> Unit) {
     Box(
         modifier.size(if (side >= MIN_FULL_HUB) 56.dp else 40.dp).clip(CircleShape)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(glyph)) {
-            val x = size.width * (if (back) 0.60f else 0.40f)
-            val tip = size.width * (if (back) 0.36f else 0.64f)
-            val arrow = Path().apply { moveTo(x, size.height * 0.26f); lineTo(tip, size.height * 0.5f); lineTo(x, size.height * 0.74f) }
-            drawPath(arrow, DialColors.Ink, alpha = 0.35f, style = Stroke(size.width * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
+    ) { Canvas(Modifier.size(hubGlyph(side)), draw) }
 }
 
 /**
@@ -440,7 +461,7 @@ private fun ChapterHub(chapter: LifeDialChapter, openLabel: String?, side: Float
         modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = openLabel, role = Role.Button, onClick = onOpen),
     ) { constraints ->
         val top = constraints.maxHeight / 2 - (side * CHAPTER_TOP).dp.roundToPx()
-        val bottom = constraints.maxHeight / 2 + ((side * RETURN_AT).dp - returnPillHeight(full) / 2 - 4.dp).roundToPx()
+        val bottom = constraints.maxHeight / 2 + ((side * RETURN_AT).dp - hubGlyph(side) / 2 - 4.dp).roundToPx()
         fun lines(open: Boolean, length: Boolean) = subcompose(open to length) {
             ChapterLines(chapter, openLabel.takeIf { open }, length, side, typography)
         }.single().measure(constraints.copy(minHeight = 0))
@@ -472,27 +493,6 @@ private fun ChapterLines(chapter: LifeDialChapter, openLabel: String?, length: B
         if (openLabel != null) {
             Spacer(Modifier.height((side * 0.02f).dp))
             Quiet(openLabel, size(0.019f, 11f, 15f), typography, 0.45f)
-        }
-    }
-}
-
-private fun returnPillHeight(full: Boolean): Dp = if (full) 32.dp else 24.dp
-
-/** From a chapter, however far back, to the year: at the foot of the hub, in the same place in every chapter. */
-@Composable
-private fun ReturnPill(label: String, side: Float, typography: DayDialTypography, modifier: Modifier, onClick: () -> Unit) {
-    val full = side >= MIN_FULL_HUB
-    // The target is taller than the pill, as the arrows' is.
-    Box(modifier.height(if (full) 48.dp else 40.dp).clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.height(returnPillHeight(full)).background(DialColors.Ink.copy(alpha = 0.08f), CircleShape)
-                .border(1.dp, DialColors.Ink.copy(alpha = 0.16f), CircleShape).padding(horizontal = if (full) 16.dp else 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                label, color = DialColors.Ink.copy(alpha = 0.7f), fontSize = if (full) 14.sp else 11.sp, fontFamily = typography.sans,
-                fontWeight = FontWeight.Medium, maxLines = 1, style = balanced(),
-            )
         }
     }
 }

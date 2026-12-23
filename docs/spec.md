@@ -179,9 +179,11 @@ the writes the repository offers (complete, schedule, postpone, log).
 events capped darker, diamonds for deadlines, a +N badge), with the selected day feeding the
 agenda (a grouped project's day is one mark, D84); the agenda, a direct port of SCHED (`SchedView.jsx`, `SchedTaskCard.jsx`,
 `SchedDayExtras.jsx`, `SchedFilterPopup.jsx`) with its rules as pure, tested functions (D24):
-the rolling 14-day window from the selected day, the Overdue section, deadline cards, today's
-routine pills, the uniform two-line card, one card for a grouped project's day right under the
-date (D84), the filter sheet, whose selections are remembered (D61); then Goals (rings with per-project bars, soonest target date first, D67) and Projects
+the rolling 14-day window from the selected day, the Overdue section, deadline cards with a
+checkbox, today's routine pills, which leave as they are ticked, the uniform two-line card, a
+skipped calendar event hatched and struck through, the night before's task that runs past
+midnight, one card for a grouped project's day right under the date (D84) and only for its
+current or next day (D92), the filter sheet, whose selections are remembered (D61); then Goals (rings with per-project bars, soonest target date first, D67) and Projects
 (cards with progress, and a line for today where work repeats, D86). The "+" is orange and opens the one-line task sheet at once (through
 the search parser).
 
@@ -241,7 +243,8 @@ full width and the Coming up tiles are the app's three across, nine at most.
 and Projects open their panel of the Goals & Projects space, the flame opens lastGLANCE's Soon
 filter, the people glyph opens People, a tile opens the person.
 
-**Not ported** (D24): SCHED's filter presets, "next instance only", and the time pickers behind
+**Not ported** (D24): SCHED's filter presets, its "next only" for every recurring task (the
+launcher's switch is for repeating projects, D92), and the time pickers behind
 a deadline card's calendar button and a routine pill's long-press (the launcher schedules at
 09:00, or the next quarter hour today). Pieces whose data the launcher does not hold (stars,
 Do sessions, plan history, subtasks, day notes, focus log) are absent rather than faked. The
@@ -297,7 +300,8 @@ carrying `lastglance://` URIs (`chore/<id>`, `filter/soon`, `people`, `person/<i
 `chores`, `pinned`, `action/addPerson`), since lastGLANCE has no intent filter for the scheme (D11). The four asks the
 launcher made of the apps are done in both, merged to main and not yet tested on a device
 (D22): `dayglance://inbox`, `lastglance://chores`, the `tab` parameter on goal and project
-links, and the calendar and calendar-clock glyphs on SCHED's event and deadline cards.
+links, and the calendar and calendar-clock glyphs on SCHED's event and deadline cards (a
+deadline's has since become a checkbox, D92).
 
 ## Architecture
 

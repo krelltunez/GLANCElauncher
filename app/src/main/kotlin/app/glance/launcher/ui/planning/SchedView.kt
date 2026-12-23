@@ -45,12 +45,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -62,10 +65,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.glance.daydial.DialGlyphs
 import app.glance.daydial.formatClock
 import app.glance.launcher.data.Goal
 import app.glance.launcher.data.GroupedTasks
+import app.glance.launcher.data.Overnight
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.Routine
 import app.glance.launcher.data.SeriesChip
@@ -83,6 +86,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.sqrt
 
 /*
  * A direct port of dayGLANCE's SCHED view (`src/components/sched/SchedView.jsx`,
@@ -96,7 +100,7 @@ import java.util.Locale
  * dayGLANCE instead of the in-app editor, the notes button and link icon open the task and the
  * link, and the two actions that need a picker in the app (a deadline card's calendar button and
  * a routine pill's long-press) schedule straight away. Pieces whose data the launcher does not
- * hold (recurrence, stars, Do sessions, plan history, subtasks, day notes, focus log) are absent.
+ * hold (how a task repeats, stars, Do sessions, plan history, subtasks, day notes, focus log) are absent.
  */
 
 private val Blue500 = Color(0xFF3B82F6)
@@ -148,12 +152,22 @@ fun SchedView(
     val filters = remember(controller.schedFilters, projects) { controller.schedFilters.live(projects.map { it.id }.toSet()) }
 
     val window = remember(startDay, controller.schedDaysShown) { SchedAgenda.window(startDay, controller.schedDaysShown) }
-    val days = remember(grouped, window, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now) {
-        SchedAgenda.days(tasks, window, today, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now, grouped.calendarChips)
-    }
-    val todayRoutines = routines // the launcher's routines are today's set
-    val visibleDays = SchedAgenda.visible(days, controller.schedShowEmptyDays, today, todayRoutines.isNotEmpty())
+    // Overdue reads every row: which day a repeating project shows on is only about the days.
     val overdue = remember(tasks, today, startDay, filters, now) { SchedAgenda.overdue(tasks, today, startDay, filters, now) }
+    val shown = remember(grouped, today, controller.schedShowAllRepeats) {
+        if (controller.schedShowAllRepeats) grouped else SchedAgenda.currentRepeats(grouped, today)
+    }
+    val days = remember(shown, window, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now, overdue) {
+        SchedAgenda.days(
+            shown.rows, window, today, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now, shown.calendarChips,
+            overdueIds = overdue.mapTo(HashSet()) { it.task.id },
+        )
+    }
+    // The launcher's routines are today's set.
+    val todayRoutines = remember(routines, today, controller.schedShowDoneRoutines) {
+        SchedAgenda.routines(routines, today, controller.schedShowDoneRoutines)
+    }
+    val visibleDays = SchedAgenda.visible(days, controller.schedShowEmptyDays, today, todayRoutines.isNotEmpty())
 
     fun dayLabel(d: LocalDate): String {
         val base = d.format(DateTimeFormatter.ofPattern("EEEE, MMM d", locale))
@@ -214,6 +228,8 @@ fun SchedView(
                 for (s in day.series) SchedSeriesCard(s, controller)
                 for (t in day.deadlineTasks) SchedDeadlineCard(t, day.date, controller, projects, now)
                 if (day.date == today) SchedRoutinePills(todayRoutines, today, controller, use24)
+                // The night before's tasks still running past midnight, first, and not this day's own.
+                for (p in day.continuations) SchedTaskCard(p.task, controller, projects, use24, now, continuation = p)
                 if (day.tasks.isNotEmpty()) {
                     for (t in day.tasks) SchedTaskCard(t, controller, projects, use24, now)
                 } else {
@@ -303,7 +319,8 @@ private fun DashedButton(icon: ImageVector, label: String, iconSize: Dp, onClick
 /**
  * `SchedTaskCard`: two lines, title then meta row. [showOverdueDate] prints the row's own date
  * (the Overdue section); [isInbox] marks an Inbox deadline row; [onSchedule] adds the
- * schedule-for-today action and hides postpone.
+ * schedule-for-today action and hides postpone; [continuation] draws the card as the piece of a
+ * task from the night before, though every action is still on the task itself.
  */
 @Composable
 private fun SchedTaskCard(
@@ -315,6 +332,7 @@ private fun SchedTaskCard(
     showOverdueDate: Boolean = false,
     isInbox: Boolean = false,
     onSchedule: ((Task) -> Unit)? = null,
+    continuation: Overnight.Continuation? = null,
 ) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
@@ -322,6 +340,7 @@ private fun SchedTaskCard(
     val hex = hexColor(task.colorHex)
     val isEvent = task.source == TaskSource.CALENDAR
     val state = SchedAgenda.cardState(task, now, use24)
+    val timeLabel = if (continuation != null) "${formatClock(continuation.startMinutes, use24)} · ${continuation.minutes}m" else state.timeLabel
     val tags = task.tags
     val project = projects.firstOrNull { it.id == task.projectId }
     val linkUrl = remember(task.title, task.notes) { URL_REGEX.find(task.title)?.value ?: URL_REGEX.find(task.notes)?.value }
@@ -337,6 +356,7 @@ private fun SchedTaskCard(
             .background(c.card, CardShape)
             .border(1.dp, c.border, CardShape)
             .leftBorder(hex)
+            .then(if (task.skipped) Modifier.skippedHatch(c.isDark) else Modifier)
             // In the app an event's card is inert; the launcher's only affordance is the deep link, so it opens the day.
             .clickable { if (isEvent) GlanceIntents.openDay(context, task.date ?: LocalDate.now()) else GlanceIntents.openTask(context, task.id) }
             .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
@@ -344,11 +364,7 @@ private fun SchedTaskCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!isEvent) {
-            // p-1 -m-0.5 around a 22px glyph: a 26dp hit that lays out as 26.
-            Box(Modifier.size(26.dp).clickable(enabled = task.completable) { controller.toggleTask(task) }, contentAlignment = Alignment.Center) {
-                if (task.completed) Icon(GlanceIcons.CheckCircle, "Mark incomplete", tint = Green500, modifier = Modifier.size(22.dp))
-                else Icon(GlanceIcons.Circle, "Mark complete", tint = if (c.isDark) Gray600 else Stone300, modifier = Modifier.size(22.dp))
-            }
+            TaskCheckbox(task, controller)
         } else {
             // A read-only calendar event: a calendar glyph where the checkbox would be, so the slot
             // says "nothing to tick off". The app's SCHED leaves the slot empty (docs/decisions.md, decision 22).
@@ -359,27 +375,38 @@ private fun SchedTaskCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 task.cleanTitle, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                textDecoration = if (task.completed) TextDecoration.LineThrough else null,
+                textDecoration = if (task.completed || task.skipped) TextDecoration.LineThrough else null,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             // Meta row: always rendered on editable tasks so cards stay uniform.
-            if (!isEvent || state.timeLabel.isNotEmpty()) {
+            if (!isEvent || timeLabel.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val ownDate = task.deadline ?: task.date
+                    // The day first: a scheduled task's deadline is hidden while it is scheduled (dayGLANCE #2553).
+                    val ownDate = task.date ?: task.deadline
                     if (showOverdueDate && ownDate != null) {
                         Text(ownDate.format(monthDay), color = Amber500, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                     if (state.inProgress) NowBadge()
-                    if (state.timeLabel.isNotEmpty()) {
+                    if (task.skipped) Text("SKIPPED", color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false)
+                    if (timeLabel.isNotEmpty()) {
                         Text(
-                            state.timeLabel, fontSize = 14.sp,
+                            timeLabel, fontSize = 14.sp,
                             color = if (state.pastDue) Red400 else c.textSecondary,
                             fontWeight = if (state.pastDue) FontWeight.Medium else FontWeight.Normal,
                         )
+                    }
+                    if (continuation != null) {
+                        Text(
+                            "from ${continuation.fromDate.format(DateTimeFormatter.ofPattern("EEE", locale))}",
+                            color = c.textSecondary, fontSize = 14.sp, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0.8f),
+                        )
+                    }
+                    if (task.recurringId != null) {
+                        Icon(GlanceIcons.Repeat, "Repeats", tint = c.textSecondary, modifier = Modifier.size(META_ICON).alpha(0.6f))
                     }
                     if (!isEvent) {
                         MetaHit(onClick = { GlanceIntents.openTask(context, task.id) }) {
@@ -429,9 +456,19 @@ private fun SchedTaskCard(
     }
 }
 
+/** The task cards' checkbox: p-1 -m-0.5 around a 22px glyph, a 26dp hit that lays out as 26. */
+@Composable
+private fun TaskCheckbox(task: Task, controller: LauncherController) {
+    val c = GlanceTheme.colors
+    Box(Modifier.size(26.dp).clickable(enabled = task.completable) { controller.toggleTask(task) }, contentAlignment = Alignment.Center) {
+        if (task.completed) Icon(GlanceIcons.CheckCircle, "Mark incomplete", tint = Green500, modifier = Modifier.size(22.dp))
+        else Icon(GlanceIcons.Circle, "Mark complete", tint = if (c.isDark) Gray600 else Stone300, modifier = Modifier.size(22.dp))
+    }
+}
+
 /**
- * `SchedDeadlineCard`: an Inbox task on its deadline day, all-day look with a dashed border. The
- * card opens the task; the calendar button puts it on that day's clock (the app opens a time
+ * `SchedDeadlineCard`: an open Inbox task on its deadline day, all-day look with a dashed border.
+ * The checkbox completes it, and it leaves the day ([SchedAgenda.deadlinesOn]). The card opens the task; the calendar button puts it on that day's clock (the app opens a time
  * picker defaulting to 09:00; the launcher schedules at 09:00, or the next quarter hour today).
  */
 @Composable
@@ -443,7 +480,6 @@ private fun SchedDeadlineCard(task: Task, date: LocalDate, controller: LauncherC
     Row(
         Modifier
             .fillMaxWidth()
-            .alpha(if (task.completed) 0.55f else 1f)
             .clip(CardShape)
             .background(c.card, CardShape)
             .dashedBorder(c.border, 12.dp)
@@ -453,16 +489,13 @@ private fun SchedDeadlineCard(task: Task, date: LocalDate, controller: LauncherC
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The deadline glyph (a calendar with a clock), as on Home's All day & deadlines pill; the
-        // app's deadline card has no leading glyph (docs/decisions.md, decision 22).
-        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
-            Icon(DialGlyphs.CalendarClock, "Deadline", tint = c.textMuted, modifier = Modifier.size(22.dp))
-        }
+        // The dashed border and the "Deadline" label are what say it is one.
+        TaskCheckbox(task, controller)
         // Type sizes match the task and event cards around it (title 16, meta 14).
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 task.cleanTitle, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                textDecoration = if (task.completed) TextDecoration.LineThrough else null, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Deadline", color = Red400, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -473,16 +506,14 @@ private fun SchedDeadlineCard(task: Task, date: LocalDate, controller: LauncherC
                 }
             }
         }
-        if (!task.completed) {
-            val today = now.toLocalDate()
-            val startMin = if (date == today) maxOf(9 * 60, SchedAgenda.nextSlot(now.hour * 60 + now.minute)).coerceAtMost(23 * 60 + 45) else 9 * 60
-            Box(Modifier.size(META_ICON)) {
-                Box(
-                    Modifier.requiredSize(22.dp).clickable { controller.scheduleDeadlineTask(task, date, startMin) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(GlanceIcons.CalendarPlus, "Deadline, tap to schedule", tint = c.textSecondary, modifier = Modifier.size(META_ICON).alpha(0.6f))
-                }
+        val today = now.toLocalDate()
+        val startMin = if (date == today) maxOf(9 * 60, SchedAgenda.nextSlot(now.hour * 60 + now.minute)).coerceAtMost(23 * 60 + 45) else 9 * 60
+        Box(Modifier.size(META_ICON)) {
+            Box(
+                Modifier.requiredSize(22.dp).clickable { controller.scheduleDeadlineTask(task, date, startMin) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(GlanceIcons.CalendarPlus, "Deadline, tap to schedule", tint = c.textSecondary, modifier = Modifier.size(META_ICON).alpha(0.6f))
             }
         }
     }
@@ -526,7 +557,7 @@ private fun SchedSeriesCard(chip: SeriesChip, controller: LauncherController) {
     }
 }
 
-/** `SchedRoutinePills`: today's routines as the familiar teal pills; tap toggles completion. Unplaced first, then by time. */
+/** `SchedRoutinePills`: today's routines as the familiar teal pills; tap toggles completion, and a done one leaves unless the filter sheet shows them. By time. */
 @Composable
 private fun SchedRoutinePills(routines: List<Routine>, today: LocalDate, controller: LauncherController, use24: Boolean) {
     if (routines.isEmpty()) return
@@ -620,6 +651,24 @@ private fun Modifier.leftBorder(color: Color): Modifier = this.drawBehind {
     drawRect(color, size = Size(4.dp.toPx(), size.height))
 }
 
+/**
+ * `skipped-event-overlay--neutral`: grey stripes over the whole card, the colour stripe and the
+ * text included. A 135 degree CSS gradient of 6px stripes: each is 6 wide across, 12 to the next.
+ */
+private fun Modifier.skippedHatch(isDark: Boolean): Modifier = this.drawWithCache {
+    val stripe = if (isDark) Color(0xFF9CA3AF).copy(alpha = 0.12f) else Color(0xFF78716C).copy(alpha = 0.14f)
+    val clear = stripe.copy(alpha = 0f)
+    val step = 12.dp.toPx() / sqrt(2f)
+    val brush = Brush.linearGradient(
+        0f to stripe, 0.5f to stripe, 0.5f to clear, 1f to clear,
+        start = Offset.Zero, end = Offset(step, step), tileMode = TileMode.Repeated,
+    )
+    onDrawWithContent {
+        drawContent()
+        drawRect(brush)
+    }
+}
+
 /** Tailwind's `border border-dashed` on a rounded box: a 1dp stroke in 3dp dashes. */
 private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = this.drawBehind {
     val w = 1.dp.toPx()
@@ -639,8 +688,9 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = this.dra
 
 /**
  * `SchedFilterPopup`: colours, tags and projects (grouped by goal) plus the completed and
- * past-events view toggles. Options come from the agenda's own window, as in the app. The
- * recurring-tasks section is absent because the launcher holds no recurrence.
+ * past-events view toggles. Options come from the agenda's own window, as in the app. Where the app
+ * has one switch for every recurring task, the launcher's is for repeating projects, and routines
+ * have one of their own (docs/decisions.md, decision 92).
  */
 @Composable
 fun SchedFilterSheet(controller: LauncherController, modifier: Modifier = Modifier) {
@@ -745,6 +795,18 @@ fun SchedFilterSheet(controller: LauncherController, modifier: Modifier = Modifi
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip("Show", controller.schedShowEmptyDays) { controller.schedShowEmptyDays = true }
                     FilterChip("Hide", !controller.schedShowEmptyDays) { controller.schedShowEmptyDays = false }
+                }
+            }
+            FilterSection("Repeating projects") {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip("Next only", !controller.schedShowAllRepeats) { controller.schedShowAllRepeats = false }
+                    FilterChip("All", controller.schedShowAllRepeats) { controller.schedShowAllRepeats = true }
+                }
+            }
+            FilterSection("Completed routines") {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip("Show", controller.schedShowDoneRoutines) { controller.schedShowDoneRoutines = true }
+                    FilterChip("Hide", !controller.schedShowDoneRoutines) { controller.schedShowDoneRoutines = false }
                 }
             }
             FilterSection("Completed tasks") {

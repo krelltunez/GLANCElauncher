@@ -2,7 +2,7 @@ package app.glance.launcher.prefs
 
 /**
  * The SCHED agenda's view settings, kept across launches: the filter selections (colours, tags,
- * projects) and the three show/hide toggles. dayGLANCE keeps its toggles in localStorage the
+ * projects) and the show/hide toggles. dayGLANCE keeps its toggles in localStorage the
  * same way. Pure: serialisation is tested on the JVM.
  *
  * One line per setting, the key then its values, tab-separated. A line it does not know, or a
@@ -15,6 +15,10 @@ data class SchedViewPrefs(
     val showEmptyDays: Boolean = false,
     val hideCompleted: Boolean = false,
     val hidePastEvents: Boolean = false,
+    /** Every instance of a repeating project in the window, rather than only the current or next one. */
+    val showAllRepeats: Boolean = false,
+    /** Today's routines stay listed once ticked, rather than leaving. */
+    val showDoneRoutines: Boolean = false,
 ) {
     fun serialise(): String = listOf(
         listOf(COLORS) + colors.sorted(),
@@ -23,6 +27,8 @@ data class SchedViewPrefs(
         listOf(EMPTY_DAYS, showEmptyDays.toString()),
         listOf(HIDE_COMPLETED, hideCompleted.toString()),
         listOf(HIDE_PAST_EVENTS, hidePastEvents.toString()),
+        listOf(ALL_REPEATS, showAllRepeats.toString()),
+        listOf(DONE_ROUTINES, showDoneRoutines.toString()),
     ).joinToString("\n") { it.joinToString("\t") }
 
     companion object {
@@ -32,6 +38,8 @@ data class SchedViewPrefs(
         private const val EMPTY_DAYS = "showEmptyDays"
         private const val HIDE_COMPLETED = "hideCompleted"
         private const val HIDE_PAST_EVENTS = "hidePastEvents"
+        private const val ALL_REPEATS = "showAllRepeats"
+        private const val DONE_ROUTINES = "showDoneRoutines"
 
         fun parse(text: String?): SchedViewPrefs {
             if (text.isNullOrBlank()) return SchedViewPrefs()
@@ -41,6 +49,7 @@ data class SchedViewPrefs(
             return SchedViewPrefs(
                 colors = set(COLORS), tags = set(TAGS), projectIds = set(PROJECTS),
                 showEmptyDays = flag(EMPTY_DAYS), hideCompleted = flag(HIDE_COMPLETED), hidePastEvents = flag(HIDE_PAST_EVENTS),
+                showAllRepeats = flag(ALL_REPEATS), showDoneRoutines = flag(DONE_ROUTINES),
             )
         }
     }

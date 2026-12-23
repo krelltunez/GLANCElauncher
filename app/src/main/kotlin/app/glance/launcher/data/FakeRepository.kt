@@ -337,6 +337,7 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
         future(2, "Intervals 6x800", 7, 30, 50, TaskColors.GREEN, "proj-base")
         future(2, "Planning screen: goals tiles", 10, 0, 120, TaskColors.PINK, "proj-planning")
         future(3, "Team offsite", 9, 0, 480, "#9ca3af", source = TaskSource.CALENDAR)
+        set(size - 1, last().copy(skipped = true))
         future(4, "Long run 20k", 7, 0, 120, TaskColors.GREEN, "proj-base")
         future(5, "Install drip timer", 10, 0, 90, TaskColors.TEAL, "proj-garden")
         future(6, "Finish chapter 5", 21, 0, 40, TaskColors.INDIGO, "proj-reading")

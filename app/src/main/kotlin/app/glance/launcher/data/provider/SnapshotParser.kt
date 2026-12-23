@@ -187,6 +187,8 @@ object SnapshotParser {
             source = if (o.str("source") == "calendar") TaskSource.CALENDAR else TaskSource.DAYGLANCE,
             energy = o.str("energy"),
             recurringId = o.str("recurringId"),
+            // Only an event can be skipped; a dayGLANCE that does not send the mark skips nothing.
+            skipped = o.str("source") == "calendar" && o.optBoolean("skipped", false),
         )
     }
 

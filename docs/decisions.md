@@ -1171,3 +1171,30 @@ entries by number, so the numbers never change. Files and pull requests named "i
 
     A phone's Recently has three, as many as its Coming up. It was two, the least a tablet shows
     where everything has to fit, and a page that scrolls has no need to stop there.
+
+92. **The agenda catches up with SCHED, and shows a repeating project once.** What dayGLANCE
+    changed in SCHED since the port, brought over:
+
+    - A deadline card leads with the task checkbox instead of a glyph (its #2618). Ticked, it
+      leaves the day, as there: a deadline marks something still due (its #2553). So a done one is
+      no longer on a past day either, nor flagged in the month grid and the week strip, and a
+      day's deadlines come highest priority first.
+    - A skipped calendar event (its #2554, #2571) is hatched, struck through, labelled and never
+      "Now". The launcher reads `skipped: true` on a calendar row of `tasks`. dayGLANCE did not
+      send that when this was written, and without it an event is drawn as before.
+    - A day starts with the piece of last night's task that runs past midnight (its #2278), with
+      its time from 00:00 and "from Fri". Actions are on the task itself, and one that Overdue
+      lists is not drawn twice.
+    - A repeating task's card has the repeat glyph.
+
+    Two things are the launcher's own, asked for by the user. A repeating project is listed on one
+    day only: today when it falls on today, done or not, else the next day it does. And a routine
+    leaves the agenda when it is ticked; a wrong tick is put right in dayGLANCE. Both are the
+    default with a switch in the filter sheet, "Repeating projects" and "Completed routines",
+    beside the like switches for completed tasks and past events, and remembered with them (D61).
+
+    SCHED's own "Next only" is another rule: it goes for every recurring task, not for a project's
+    chip, and moves on to tomorrow once today's is done. The launcher's stays on today, as routines
+    do. A project drawn task by task follows it for its all-day tasks. A timed one still shows on
+    each of its days, since it takes up time there, and one missed on a past day stays on it, since
+    it is still open. The month grid and Overdue are not touched by either switch.

@@ -90,6 +90,16 @@ class SnapshotParserTest {
     }
 
     @Test
+    fun `an event's skipped mark is read, and nothing else can carry one`() {
+        fun row(id: String, source: String, more: String) = "{\"id\":\"$id\",\"date\":\"2026-10-19\",\"startTime\":\"09:00\",\"source\":\"$source\"$more}"
+        val rows = listOf(
+            row("e1", "calendar", ",\"skipped\":true"), row("e2", "calendar", ",\"skipped\":false"),
+            row("e3", "calendar", ""), row("t1", "dayglance", ",\"skipped\":true"),
+        )
+        assertEquals(listOf(true, false, false, false), SnapshotParser.dayGlance(mapOf("tasks" to rows), today).tasks.map { it.skipped })
+    }
+
+    @Test
     fun `goals, projects, routines, frames and the day shape map across`() {
         val s = SnapshotParser.dayGlance(dayRows, today)
         assertEquals(LocalDate.of(2027, 1, 10), s.goals.single().targetDate)

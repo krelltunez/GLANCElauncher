@@ -160,6 +160,19 @@ class DialGeometryTest {
     }
 
     @Test
+    fun `a skipped event is on the ring, but never the focus block`() {
+        val lesson = DialBlock("lesson", "Lesson", 600, 60, completable = false, skipped = true)
+        val blocks = layoutDayBlocks(listOf(lesson, DialBlock("report", "Report", 720, 60)))
+        assertEquals(listOf("lesson", "report"), blocks.map { it.block.id })
+        assertEquals("report", findFocusBlock(blocks, 540)?.block?.id)
+        assertEquals("report", findFocusBlock(blocks, 630)?.block?.id)
+        assertNull(findFocusBlock(layoutDayBlocks(listOf(lesson)), 630))
+        // Last night's, still "running" this morning.
+        val party = DialBlock("party", "Party", 23 * 60, 120, skipped = true)
+        assertNull(findFocusBlock(layoutDayBlocks(emptyList(), prevDayBlocks = listOf(party)), 30))
+    }
+
+    @Test
     fun `labels yield to the sun with an exclusive 30 minute boundary measured circularly`() {
         assertTrue(DialGeometry.labelYieldsToMark(360, listOf(380)))
         assertTrue(!DialGeometry.labelYieldsToMark(360, listOf(390)))
@@ -194,6 +207,8 @@ class DialGeometryTest {
         assertEquals(Tone(0.6f, 0.6f), blockTone(b, nowMin = null, dayIsPast = true, viewingToday = false))
         val done = layoutDayBlocks(listOf(DialBlock("a", "A", 540, 60, completed = true))).single()
         assertEquals(Tone(0.6f, 0.25f), blockTone(done, 500, false, true))
+        val skipped = layoutDayBlocks(listOf(DialBlock("a", "A", 540, 60, completable = false, skipped = true))).single()
+        for (now in listOf(500, 570, 700)) assertEquals(Tone(0.5f, 0.5f), blockTone(skipped, now, false, true))
     }
 
     @Test

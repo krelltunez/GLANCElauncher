@@ -142,7 +142,9 @@ adopt it later. It is the Compose port of dayGLANCE's **in-app** dial (`DayDial.
 to 385, lane packing for overlaps, HSL muting, tone states, midnight clipping with the
 previous day's overrun carried in, the focus-block rule, labels yielding to the sun marks,
 the layers from face to needle, the hub (clock, weekday with chevrons, Lora date, readout),
-the action sheet, and the complications tiers. Its single dark look holds in both launcher
+the action sheet, and the complications tiers. A skipped calendar event is faded and
+striped, read as "skipped" when tapped, passed over by the hub and in none of the legend's
+totals (D93). Its single dark look holds in both launcher
 themes, as in the app. The reference's rules are ported as JUnit tests.
 
 **Launcher-only gestures** (D1, D2). The in-app dial has no drag; the launcher adds them on
@@ -176,7 +178,7 @@ long-pressed for diagnostics. Taps deep-link into the app; nothing is edited in 
 the writes the repository offers (complete, schedule, postpone, log).
 
 **dayGLANCE's page**: the month grid on the in-app cell metrics (bands in lanes, calendar
-events capped darker, diamonds for deadlines, a +N badge), with the selected day feeding the
+events capped darker, diamonds for deadlines, a +N badge, a done task or skipped event at half strength), with the selected day feeding the
 agenda (a grouped project's day is one mark, D84); the agenda, a direct port of SCHED (`SchedView.jsx`, `SchedTaskCard.jsx`,
 `SchedDayExtras.jsx`, `SchedFilterPopup.jsx`) with its rules as pure, tested functions (D24):
 the rolling 14-day window from the selected day, the Overdue section, deadline cards with a

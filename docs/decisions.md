@@ -1198,3 +1198,16 @@ entries by number, so the numbers never change. Files and pull requests named "i
     do. A project drawn task by task follows it for its all-day tasks. A timed one still shows on
     each of its days, since it takes up time there, and one missed on a past day stays on it, since
     it is still open. The month grid and Overdue are not touched by either switch.
+
+93. **A skipped event is skipped on the dial and in the day cells too.** D92 brought the look to
+    the agenda's cards only, so the dial still drew the event as one to attend, narrated it, and
+    counted its time. The rule is dayGLANCE's: the event stays visible and looks skipped, its time
+    is free, and nothing announces it.
+
+    - On the ring it is faded, with stripes in the face's own colour, whether past or ahead. A tap
+      reads "skipped" where the time left would be, and its sheet offers no focus session.
+    - The hub passes over it to the next block, or to the frame now is in.
+    - The legend counts it nowhere: not in Effort, Restore or the Frames share, and its time is
+      Unblocked. A frame's free time without dayGLANCE's own slots leaves it out as well.
+    - A month cell and the week strip draw its band at half strength, as a done task's. A band is
+      too thin for stripes.

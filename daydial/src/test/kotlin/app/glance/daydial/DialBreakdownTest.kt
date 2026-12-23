@@ -36,6 +36,16 @@ class DialBreakdownTest {
     }
 
     @Test
+    fun `a skipped event is in no total and its time is unblocked`() {
+        val report = DialBlock("r", "Report", 9 * 60, 60)
+        val lesson = DialBlock("l", "Lesson", 10 * 60, 120, completable = false, skipped = true)
+        val window = DayWindow(7 * 60, 23 * 60)
+        val frames = listOf(DialFrame("f", "Morning", 8 * 60, 12 * 60))
+        assertEquals(computeBreakdown(listOf(report), window, frames = frames), computeBreakdown(listOf(report, lesson), window, frames = frames))
+        assertEquals(180, computeBreakdown(listOf(report, lesson.copy(skipped = false)), window).effortMin)
+    }
+
+    @Test
     fun `complication tiers follow the measured dial size`() {
         assertNull(complicationTier(519f))
         assertEquals("sm", complicationTier(520f)?.key)

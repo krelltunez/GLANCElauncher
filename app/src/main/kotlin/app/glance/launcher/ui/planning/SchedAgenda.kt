@@ -3,9 +3,11 @@ package app.glance.launcher.ui.planning
 import app.glance.daydial.formatClock
 import app.glance.launcher.data.Goal
 import app.glance.launcher.data.GoalStatus
+import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.Overnight
 import app.glance.launcher.data.Project
 import app.glance.launcher.data.ProgressMath
+import app.glance.launcher.data.Routine
 import app.glance.launcher.data.SeriesChip
 import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskSource
@@ -35,15 +37,45 @@ object SchedAgenda {
             .sortedWith(compareBy<Task> { if (it.isAllDay) 0 else 1 }.thenBy { it.startMin ?: 0 })
 
     /**
-     * `getDeadlineTasksForDate`: Inbox tasks whose deadline is this day. A past deadline is only
-     * shown once the task is done; while it is open it lives in the Overdue section instead.
+     * `deadlineTasksForDate`: the open Inbox tasks due this day, highest priority first. A done one
+     * is no longer due, so it leaves the day (dayGLANCE #2553), and one whose deadline has passed is
+     * in the Overdue section instead.
      */
     fun deadlinesOn(tasks: List<Task>, date: LocalDate, today: LocalDate): List<Task> =
-        tasks.filter { it.date == null && it.deadline == date && (date >= today || it.completed) }
+        deadlinesByDate(tasks, today)[date].orEmpty()
 
     /** [deadlinesOn] for every date at once, for a grid of day cells. */
     fun deadlinesByDate(tasks: List<Task>, today: LocalDate): Map<LocalDate, List<Task>> =
-        tasks.filter { t -> t.date == null && t.deadline != null && (t.deadline >= today || t.completed) }.groupBy { it.deadline!! }
+        tasks.filter { t -> t.date == null && t.deadline != null && t.deadline >= today && !t.completed }
+            .sortedByDescending { it.priority }
+            .groupBy { it.deadline!! }
+
+    /**
+     * [grouped] with each repeating project on one day only: today if it falls on today, done or
+     * not, else the next day it does (docs/decisions.md, decision 92). A chip goes by its project.
+     * A project's all-day repeating task drawn as a row of its own goes by its series; one missed
+     * on a past day stays there, since it is still open. A timed occurrence holds its time in the
+     * day, so it stays too, as does a repeating task in no project.
+     */
+    fun currentRepeats(grouped: GroupedTasks, today: LocalDate): GroupedTasks {
+        val chipDay = grouped.chips.filter { it.group.date >= today }
+            .groupBy { it.group.projectId }.mapValues { (_, chips) -> chips.minOf { it.group.date } }
+        val seriesDay = (grouped.rows + grouped.chips.flatMap { it.tasks })
+            .filter { it.recurringId != null && it.date != null && it.date >= today }
+            .groupBy { it.recurringId!! }.mapValues { (_, tasks) -> tasks.minOf { it.date!! } }
+        return GroupedTasks(
+            rows = grouped.rows.filter { t ->
+                val date = t.date
+                t.recurringId == null || t.projectId == null || !t.isAllDay || date == null ||
+                    date == seriesDay[t.recurringId] || (date < today && !t.completed)
+            },
+            chips = grouped.chips.filter { it.group.date == chipDay[it.group.projectId] },
+        )
+    }
+
+    /** Today's routines as the agenda lists them: a ticked one leaves unless [showDone]. */
+    fun routines(routines: List<Routine>, today: LocalDate, showDone: Boolean): List<Routine> =
+        if (showDone) routines else routines.filter { today !in it.completedDates }
 
     /**
      * The day's repeating-project chips (`seriesSummaries`): the filters choose which tasks a chip
@@ -54,7 +86,11 @@ object SchedAgenda {
             .map { chip -> chip.copy(tasks = chip.tasks.filter { filters.matches(it) }) }
             .filter { it.tasks.isNotEmpty() && (!hideCompleted || !it.isDone) }
 
-    /** The agenda's days. [tasks] are the rows drawn one by one, [chips] the repeating projects' days beside them. */
+    /**
+     * The agenda's days. [tasks] are the rows drawn one by one, [chips] the repeating projects' days
+     * beside them. A day also has the pieces of the night before's tasks that run past midnight
+     * (dayGLANCE #2278), under the same filters; one in [overdueIds] is listed there, once.
+     */
     fun days(
         tasks: List<Task>,
         window: List<LocalDate>,
@@ -64,20 +100,24 @@ object SchedAgenda {
         hidePastEvents: Boolean = false,
         now: LocalDateTime? = null,
         chips: List<SeriesChip> = emptyList(),
-    ): List<SchedDay> = window.map { date ->
-        SchedDay(
-            date = date,
-            tasks = tasksOn(tasks, date).filter { t ->
-                filters.matches(t) && (!hideCompleted || !t.completed) && (!hidePastEvents || now == null || !isPastEvent(t, now))
-            },
-            deadlineTasks = deadlinesOn(tasks, date, today).filter { t -> filters.matches(t) && (!hideCompleted || !t.completed) },
-            series = chipsOn(chips, date, filters, hideCompleted),
-        )
+        overdueIds: Set<String> = emptySet(),
+    ): List<SchedDay> {
+        fun shows(t: Task) = filters.matches(t) && (!hideCompleted || !t.completed) && (!hidePastEvents || now == null || !isPastEvent(t, now))
+        val deadlines = deadlinesByDate(tasks, today)
+        return window.map { date ->
+            SchedDay(
+                date = date,
+                tasks = tasksOn(tasks, date).filter(::shows),
+                deadlineTasks = deadlines[date].orEmpty().filter(filters::matches),
+                series = chipsOn(chips, date, filters, hideCompleted),
+                continuations = Overnight.continuationsFor(date, tasks).filter { shows(it.task) && it.task.id !in overdueIds },
+            )
+        }
     }
 
-    /** `visibleDays`: empty days are hidden unless asked for; today never counts as empty while routines are pending. */
+    /** `visibleDays`: empty days are hidden unless asked for; today never counts as empty while it lists routines. */
     fun visible(days: List<SchedDay>, showEmptyDays: Boolean, today: LocalDate, todayHasRoutines: Boolean): List<SchedDay> =
-        days.filter { d -> showEmptyDays || d.tasks.isNotEmpty() || d.deadlineTasks.isNotEmpty() || d.series.isNotEmpty() || (d.date == today && todayHasRoutines) }
+        days.filter { d -> showEmptyDays || d.tasks.isNotEmpty() || d.continuations.isNotEmpty() || d.deadlineTasks.isNotEmpty() || d.series.isNotEmpty() || (d.date == today && todayHasRoutines) }
 
     /**
      * The Overdue section: incomplete scheduled tasks from before today AND before the visible
@@ -132,8 +172,8 @@ object SchedAgenda {
     /**
      * The card's time treatment (Todoist model): a task whose start has passed keeps its place
      * with a red time label; an event that has ended fades like a completed task; a card whose
-     * window contains the current minute shows "Now" instead. All-day items never go stale
-     * before their day ends.
+     * window contains the current minute shows "Now" instead, unless it is a skipped event, which
+     * is not happening. All-day items never go stale before their day ends.
      */
     fun cardState(task: Task, now: LocalDateTime, use24: Boolean): CardState {
         val isEvent = task.source == TaskSource.CALENDAR
@@ -154,7 +194,7 @@ object SchedAgenda {
             )
         // Tasks default to 30 min (the scheduler's default); events with no duration are instantaneous.
         val duration = if (task.durationMin > 0) task.durationMin else if (isEvent) 0 else 30
-        val inProgress = !task.isAllDay && !task.completed && startAt != null &&
+        val inProgress = !task.isAllDay && !task.completed && !task.skipped && startAt != null &&
             !startAt.isAfter(now) && now.isBefore(startAt.plusMinutes(duration.toLong()))
         return CardState(
             timeLabel = timeLabel,
@@ -210,7 +250,14 @@ object SchedAgenda {
     }
 }
 
-data class SchedDay(val date: LocalDate, val tasks: List<Task>, val deadlineTasks: List<Task>, val series: List<SeriesChip> = emptyList())
+data class SchedDay(
+    val date: LocalDate,
+    val tasks: List<Task>,
+    val deadlineTasks: List<Task>,
+    val series: List<SeriesChip> = emptyList(),
+    /** What the night before's tasks still take of this day. That day owns them; this one only shows them. */
+    val continuations: List<Overnight.Continuation> = emptyList(),
+)
 
 /** An Overdue row: a scheduled task whose day is behind us, or an Inbox task whose deadline has passed. */
 data class OverdueRow(val task: Task, val deadlineKind: Boolean)

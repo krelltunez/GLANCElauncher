@@ -95,6 +95,12 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
     var schedHidePastEvents: Boolean
         get() = schedView.hidePastEvents
         set(value) = saveSchedView(schedView.copy(hidePastEvents = value))
+    var schedShowAllRepeats: Boolean
+        get() = schedView.showAllRepeats
+        set(value) = saveSchedView(schedView.copy(showAllRepeats = value))
+    var schedShowDoneRoutines: Boolean
+        get() = schedView.showDoneRoutines
+        set(value) = saveSchedView(schedView.copy(showDoneRoutines = value))
     var schedFiltersOpen by mutableStateOf(false)
     /** The repeating project's chip whose list of tasks is open ([app.glance.launcher.ui.common.SeriesList]). */
     var seriesOpen by mutableStateOf<SeriesChip?>(null)

@@ -9,6 +9,7 @@ class SchedViewPrefsTest {
         val view = SchedViewPrefs(
             colors = setOf("#22c55e", "#6366f1"), tags = setOf("training", "home"), projectIds = setOf("p1", "none"),
             showEmptyDays = true, hideCompleted = true, hidePastEvents = false,
+            showAllRepeats = true, showDoneRoutines = true,
         )
         assertEquals(view, SchedViewPrefs.parse(view.serialise()))
         assertEquals(SchedViewPrefs(hidePastEvents = true), SchedViewPrefs.parse(SchedViewPrefs(hidePastEvents = true).serialise()))

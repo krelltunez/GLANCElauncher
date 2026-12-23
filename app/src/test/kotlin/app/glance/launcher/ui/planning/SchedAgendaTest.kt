@@ -4,6 +4,7 @@ import app.glance.launcher.data.Goal
 import app.glance.launcher.data.GoalStatus
 import app.glance.launcher.data.GroupedTasks
 import app.glance.launcher.data.Project
+import app.glance.launcher.data.Routine
 import app.glance.launcher.data.SeriesChip
 import app.glance.launcher.data.SeriesGroup
 import app.glance.launcher.data.SeriesMode
@@ -47,16 +48,18 @@ class SchedAgendaTest {
     }
 
     @Test
-    fun `deadline rows are inbox tasks due that day, a past deadline only once done`() {
+    fun `deadline rows are the open inbox tasks due that day, by priority, and never a past one`() {
         val yesterday = today.minusDays(1)
         val tasks = listOf(
             task("Due today", date = null, start = null, deadline = today),
+            task("Due today, urgent", date = null, start = null, deadline = today).copy(priority = 3),
+            task("Due today, done", date = null, start = null, deadline = today, done = true),
             task("Was due", date = null, start = null, deadline = yesterday),
             task("Was due, done", date = null, start = null, deadline = yesterday, done = true),
             task("Scheduled with deadline", date = today, deadline = today),
         )
-        assertEquals(listOf("Due today"), SchedAgenda.deadlinesOn(tasks, today, today).map { it.title })
-        assertEquals(listOf("Was due, done"), SchedAgenda.deadlinesOn(tasks, yesterday, today).map { it.title })
+        assertEquals(listOf("Due today, urgent", "Due today"), SchedAgenda.deadlinesOn(tasks, today, today).map { it.title })
+        assertTrue(SchedAgenda.deadlinesOn(tasks, yesterday, today).isEmpty())
     }
 
     @Test
@@ -74,7 +77,7 @@ class SchedAgendaTest {
         for (d in listOf(yesterday, today, today.plusDays(7), today.plusDays(1))) {
             assertEquals(SchedAgenda.deadlinesOn(tasks, d, today), byDate[d].orEmpty(), "$d")
         }
-        assertEquals(setOf(yesterday, today, today.plusDays(7)), byDate.keys)
+        assertEquals(setOf(today, today.plusDays(7)), byDate.keys)
     }
 
     @Test
@@ -116,6 +119,50 @@ class SchedAgendaTest {
         assertTrue(series(SchedFilters(tags = setOf("other")))[0].series.isEmpty())
         // A day with only a chip is not an empty day.
         assertEquals(listOf(today), SchedAgenda.visible(series(), showEmptyDays = false, today, todayHasRoutines = false).map { it.date })
+    }
+
+    @Test
+    fun `a repeating project shows on today, done or not, else on its next day only`() {
+        fun chips(project: String, vararg offsets: Long, done: Boolean = false) =
+            offsets.map { chip(project, today.plusDays(it), task("x", today.plusDays(it), null, allDay = true, done = done && it == 0L)) }
+        val grouped = GroupedTasks(emptyList(), chips("daily", -1, 0, 1, 2, done = true) + chips("weekly", -4, 3, 10) + chips("over", -2))
+        val shown = SchedAgenda.currentRepeats(grouped, today).chips.map { it.group.projectId to it.group.date }
+        assertEquals(listOf("daily" to today, "weekly" to today.plusDays(3)), shown)
+    }
+
+    @Test
+    fun `a project's repeating rows follow the same rule, and only the all-day ones`() {
+        fun row(series: String?, offset: Long, project: String? = "p", start: Int? = null, done: Boolean = false) =
+            task("$series $offset", today.plusDays(offset), start, allDay = start == null, project = project, done = done).copy(recurringId = series)
+        val kept = listOf(
+            row("each", 0), row("other", 2),
+            row("each", -1), // missed: still open, so not lost from its day
+            row("timed", 0, start = 540), row("timed", 1, start = 540),
+            row("each", 3, start = 1200), // given a time of its own that day
+            row("loose", 0, project = null), row("loose", 1, project = null),
+            row(null, 5),
+        )
+        val dropped = listOf(row("each", 1), row("other", 9), row("each", -2, done = true))
+        assertEquals(kept, SchedAgenda.currentRepeats(GroupedTasks(kept + dropped, emptyList()), today).rows)
+        // Today's occurrence is inside a chip: a later one drawn as a row is still not the next.
+        val grouped = GroupedTasks(listOf(row("herbs", 1)), listOf(chip("p", today, row("herbs", 0))))
+        assertTrue(SchedAgenda.currentRepeats(grouped, today).rows.isEmpty())
+    }
+
+    @Test
+    fun `a ticked routine leaves the agenda unless asked for, one ticked yesterday does not`() {
+        val done = Routine("a", "Pages", 400, 420, setOf(today))
+        val open = Routine("b", "Stretch", 700, 715, setOf(today.minusDays(1)))
+        assertEquals(listOf(open), SchedAgenda.routines(listOf(done, open), today, showDone = false))
+        assertEquals(listOf(done, open), SchedAgenda.routines(listOf(done, open), today, showDone = true))
+    }
+
+    @Test
+    fun `a skipped event is never now, and still fades once over`() {
+        val event = task("Standup", start = 10 * 60, dur = 60, source = TaskSource.CALENDAR)
+        assertTrue(SchedAgenda.cardState(event, now, true).inProgress)
+        assertFalse(SchedAgenda.cardState(event.copy(skipped = true), now, true).inProgress)
+        assertTrue(SchedAgenda.cardState(event.copy(skipped = true, startMin = 8 * 60), now, true).finishedEvent)
     }
 
     @Test
@@ -317,6 +364,21 @@ class SchedAgendaTest {
         // A task starting tonight that runs into tomorrow is in progress tonight too.
         val late = task("Late", start = 23 * 60, dur = 120)
         assertTrue(SchedAgenda.cardState(late, LocalDateTime.of(today, java.time.LocalTime.of(23, 30)), use24 = true).inProgress)
+    }
+
+    @Test
+    fun `a day shows the night before's piece, under its filters, unless Overdue lists the task`() {
+        val night = task("Night shift", date = yesterday, start = 23 * 60, dur = 120, color = TaskColors.GREEN)
+        fun day(filters: SchedFilters = SchedFilters.NONE, overdueIds: Set<String> = emptySet()) =
+            SchedAgenda.days(listOf(night), listOf(today), today, filters, now = halfPastMidnight, overdueIds = overdueIds)
+        val piece = day().single().continuations.single()
+        assertEquals(night, piece.task)
+        assertEquals(60, piece.minutes)
+        assertEquals(yesterday, piece.fromDate)
+        assertTrue(day().single().tasks.isEmpty())
+        assertEquals(1, SchedAgenda.visible(day(), showEmptyDays = false, today, todayHasRoutines = false).size)
+        assertTrue(day(SchedFilters(colors = setOf(TaskColors.RED))).single().continuations.isEmpty())
+        assertTrue(day(overdueIds = setOf(night.id)).single().continuations.isEmpty())
     }
 
     @Test

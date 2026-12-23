@@ -32,6 +32,8 @@ data class Task(
     val energy: String? = null,
     /** The repeating task this is one day's occurrence of; null for a one-off. */
     val recurringId: String? = null,
+    /** A calendar event the user marked as skipped in dayGLANCE (its #2554): still listed, but not happening. */
+    val skipped: Boolean = false,
 ) {
     val isRestore: Boolean get() = energy == "restore" || (energy == null && RESTORE_WORDS.any { w -> title.lowercase().split(' ', ':').contains(w) })
     val isScheduled: Boolean get() = date != null && (startMin != null || isAllDay)

@@ -147,8 +147,8 @@ Privacy policy: https://glance-apps.com/glancelauncher/privacy
 - **The taskbar does not stay on top** of other apps.
 - **With usage access,** apps opened elsewhere join the taskbar's recents within 15 seconds rather
   than at once; apps opened from the launcher show immediately.
-- **Planning's agenda** does not have SCHED's filter presets, "next instance only" or the
-  routine pill's long-press time picker. A deadline's calendar button schedules at 09:00 (today,
+- **Planning's agenda** does not have SCHED's filter presets or the routine pill's long-press
+  time picker, and its "next only" switch is for repeating projects, not every recurring task. A deadline's calendar button schedules at 09:00 (today,
   the next quarter hour) where the app opens a time picker.
 - **No widgets.** The dial takes the space a widget area would.
 - **App shortcuts** in search and the drawer, and "Add to Home screen", work only while

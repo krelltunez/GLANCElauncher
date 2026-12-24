@@ -300,13 +300,14 @@ fun sleepSegments(window: DayWindow?): List<Pair<Int, Int>> {
 /**
  * The block the hub narrates: the running block wins (the latest-starting one among
  * several, so a nested block beats its container); otherwise the next upcoming block;
- * otherwise null.
+ * otherwise null. A skipped event is neither.
  */
 fun findFocusBlock(blocks: List<DayBlock>, nowMin: Int?): DayBlock? {
     if (nowMin == null) return null
-    val running = blocks.filter { it.trueStart <= nowMin && nowMin < it.trueEnd }
+    val attended = blocks.filter { !it.block.skipped }
+    val running = attended.filter { it.trueStart <= nowMin && nowMin < it.trueEnd }
     if (running.isNotEmpty()) return running.maxByOrNull { it.trueStart }
-    return blocks.filter { it.trueStart > nowMin }.minByOrNull { it.trueStart }
+    return attended.filter { it.trueStart > nowMin }.minByOrNull { it.trueStart }
 }
 
 /** Merges focus spans that sit within [toleranceMin] of each other and clips them to the day. */
@@ -344,6 +345,8 @@ fun frameDepth(frames: List<DialFrame>, index: Int): Int {
 data class Tone(val fill: Float, val edge: Float)
 
 fun blockTone(block: DayBlock, nowMin: Int?, dayIsPast: Boolean, viewingToday: Boolean): Tone {
+    // Not of the day, past or ahead: one faint tier, under the ring's only stripes.
+    if (block.block.skipped) return Tone(0.5f, 0.5f)
     if (block.block.completed) return Tone(0.6f, 0.25f)
     val past = if (nowMin != null) block.trueEnd <= nowMin else dayIsPast
     if (!past) return Tone(1f, 1f)

@@ -131,7 +131,8 @@ fun DayCell(
                 val minBand = 4.dp.toPx()
                 // A band never leaves the timeline: late items are pulled up so the minimum height still fits.
                 val y0 = minOf(yOf(t.startMin!!), h - minBand)
-                val color = hexColor(t.colorHex).copy(alpha = if (t.completed) 0.5f else 1f)
+                // Half strength for a skipped event as for a done task: the band is too thin to stripe.
+                val color = hexColor(t.colorHex).copy(alpha = if (t.completed || t.skipped) 0.5f else 1f)
                 if (t.durationMin <= 0) {
                     // A moment with no length: a hollow rounded diamond, never a short band.
                     val p = m.point.dp.toPx()
@@ -146,7 +147,7 @@ fun DayCell(
                 drawRoundRect(color, Offset(x, y0), Size(laneW, y1 - y0), androidx.compose.ui.geometry.CornerRadius(m.radius.dp.toPx()))
                 if (t.source == TaskSource.CALENDAR) {
                     // Calendar events carry a darker left cap, flush with the band's edge.
-                    drawRect(if (c.isDark) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.25f), Offset(x, y0), Size(m.cap.dp.toPx(), y1 - y0))
+                    drawRect(if (c.isDark) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.25f), Offset(x, y0), Size(m.cap.dp.toPx(), y1 - y0), alpha = if (t.skipped) 0.5f else 1f)
                 }
             }
         }

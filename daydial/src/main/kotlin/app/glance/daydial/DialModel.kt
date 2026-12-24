@@ -34,6 +34,11 @@ data class DialBlock(
      * never cut, and the title as given. Such an item is not [completable] itself.
      */
     val count: String? = null,
+    /**
+     * A calendar event the user will not attend: drawn faded and striped, and otherwise not there.
+     * It is in no total, the hub does not narrate it, and no focus session starts on it.
+     */
+    val skipped: Boolean = false,
 ) {
     val endMin: Int get() = startMin + durationMin
 }

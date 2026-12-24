@@ -52,10 +52,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -89,6 +91,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Fonts the dial uses. The date in the hub is the only serif on the face (Lora in dayGLANCE). */
 data class DayDialTypography(
@@ -210,6 +213,8 @@ fun DayDial(
                 append(". ")
                 append(blocks.count { !it.isAllDay })
                 append(" blocks")
+                val skipped = blocks.count { it.skipped }
+                if (skipped > 0) append(", $skipped skipped")
             }
         }
 
@@ -751,10 +756,22 @@ private fun DrawScope.drawAlarmClock(gx: Float, gy: Float, s: Float, color: Colo
     drawLine(color, Offset(gx + 5.6f * k, gy + 6.7f * k), Offset(gx + 8f * k, gy + 9f * k), stroke, StrokeCap.Round, alpha = alpha)
 }
 
+/** A skipped event's stripes, as the reference's `#dial-skipped`: 8 of every 16 box units at 45 degrees, in the face's own colour. */
+private fun skippedStripes(s: Float): Brush {
+    val stripe = DialColors.Face.copy(alpha = 0.75f)
+    val clear = stripe.copy(alpha = 0f)
+    val step = 16f * s / sqrt(2f)
+    return Brush.linearGradient(
+        0f to stripe, 0.5f to stripe, 0.5f to clear, 1f to clear,
+        start = Offset.Zero, end = Offset(step, step), tileMode = TileMode.Repeated,
+    )
+}
+
 private fun DrawScope.drawBlocks(
     cx: Float, cy: Float, s: Float, blocks: List<DayBlock>, nowMin: Int?, dayIsPast: Boolean,
     viewingToday: Boolean, selectedId: String?, draggingId: String?,
 ) {
+    val stripes = skippedStripes(s)
     for (b in blocks.sortedBy { it.lane }) {
         val (a, e) = DialGeometry.padSpan(
             b.startMin.toFloat(), b.endMin.toFloat(),
@@ -772,6 +789,8 @@ private fun DrawScope.drawBlocks(
         val rIn = band.rInner * s
         val rOut = band.rOuter * s
         drawPath(sectorPath(cx, cy, rIn, rOut, a, e), color, alpha = intensity.fillOpacity * fillMute)
+        // Selected too: chosen or not, a skipped event reads as skipped.
+        if (b.block.skipped) drawPath(sectorPath(cx, cy, rIn, rOut, a, e), stripes)
         // Glow halo: the reference blurs a wide stroke; here three soft strokes stand in for it.
         val haloW = intensity.edgeWidth * 2.4f * s
         strokeArc(cx, cy, rOut, a, e, color, haloW * 1.8f, 0.08f * edgeAlpha, StrokeCap.Round)
@@ -1018,6 +1037,7 @@ internal fun DialHub(
                 ReadoutLine(
                     when {
                         drag != null -> if (drag.mode == DragMode.MOVE) "moving" else "resizing"
+                        b.block.skipped -> "skipped"
                         b.block.completed -> "completed"
                         nowMin != null -> relativePhrase(b, nowMin)
                         else -> ""
@@ -1035,7 +1055,7 @@ internal fun DialHub(
                 FrameReadoutTitle(f.color, f.name, typography, dialDp.value)
                 ReadoutLine(rangeText(f.startMin, f.endMin, use24HourClock), typography, dialDp.value)
                 // Today only: another day's free time is not "still available".
-                val available = if (nowMin == null) 0 else DialFrames.availableMinutes(f, blocks.map { it.startMin to it.endMin }, nowMin)
+                val available = if (nowMin == null) 0 else DialFrames.availableMinutes(f, blocks.filter { !it.block.skipped }.map { it.startMin to it.endMin }, nowMin)
                 if (available > 0) {
                     Text(
                         text = "${formatDuration(available)} available",
@@ -1251,7 +1271,7 @@ internal fun BlockActionSheet(
             val start = laidOut?.trueStart ?: block.startMin
             val end = laidOut?.trueEnd ?: block.endMin
             Text(
-                text = rangeText(start, end, use24HourClock) + " · " + formatDuration(block.durationMin),
+                text = rangeText(start, end, use24HourClock) + " · " + formatDuration(block.durationMin) + if (block.skipped) " · skipped" else "",
                 color = DialColors.Ink.copy(alpha = 0.45f),
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
@@ -1264,7 +1284,7 @@ internal fun BlockActionSheet(
             }
             val running = nowMin != null && start <= nowMin && nowMin < end
             val startFocus = callbacks.onStartFocus
-            if (running && startFocus != null) {
+            if (running && startFocus != null && !block.skipped) {
                 SheetButton(Icons.Filled.PlayArrow, "Start focus session") { startFocus(block); onDismiss() }
             }
             SheetButton(Icons.Filled.Edit, "Open in planner") { callbacks.onOpenBlock(block); onDismiss() }

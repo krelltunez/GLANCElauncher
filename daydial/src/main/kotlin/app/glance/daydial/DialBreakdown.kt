@@ -43,7 +43,8 @@ data class DialBreakdown(
 
 /**
  * Computes the breakdown for one day. Blocks are clipped to the day; carried-in overruns
- * from the previous day are excluded, as in the reference's totals.
+ * from the previous day are excluded, as in the reference's totals. A skipped event counts
+ * nowhere, so its time is unblocked.
  */
 fun computeBreakdown(
     blocks: List<DialBlock>,
@@ -52,7 +53,7 @@ fun computeBreakdown(
     routines: List<DialRoutine> = emptyList(),
     frames: List<DialFrame> = emptyList(),
 ): DialBreakdown {
-    val timed = blocks.filter { !it.isAllDay && it.durationMin > 0 }
+    val timed = blocks.filter { !it.isAllDay && !it.skipped && it.durationMin > 0 }
         .map { Triple(it, it.startMin.coerceIn(0, MINUTES_PER_DAY), min(MINUTES_PER_DAY, it.startMin + it.durationMin)) }
         .filter { it.third > it.second }
     val effort = timed.filter { it.first.kind == DialBlockKind.EFFORT }.sumOf { it.third - it.second }

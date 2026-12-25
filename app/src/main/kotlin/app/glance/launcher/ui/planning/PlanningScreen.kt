@@ -128,8 +128,9 @@ private fun DayGlancePage(controller: LauncherController, modifier: Modifier) {
     val repo = controller.repository
     val tasks by repo.tasks.collectAsState()
     val seriesGroups by repo.seriesGroups.collectAsState()
+    val missed by repo.missed.collectAsState()
     // For the month and the agenda; a project's progress is still over every task.
-    val grouped = remember(tasks, seriesGroups) { GroupedTasks.of(tasks, seriesGroups) }
+    val grouped = remember(tasks, seriesGroups, missed) { GroupedTasks.of(tasks, seriesGroups, missed) }
     val goals by repo.goals.collectAsState()
     val projects by repo.projects.collectAsState()
     val routines by repo.routines.collectAsState()

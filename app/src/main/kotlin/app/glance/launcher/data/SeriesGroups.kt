@@ -48,18 +48,20 @@ data class SeriesChip(val group: SeriesGroup, val tasks: List<Task>) {
  * The task list split by the groups: [rows] are drawn one by one, [chips] stand for the rest.
  * Every surface that lists or counts a day's tasks takes both from here, so all of them leave out
  * the same rows. With no groups [rows] is the task list itself and nothing changes.
+ * [missed] are the tasks missed on their day, beside both: whatever counts, or lists what is to do,
+ * reads [rows], and only what draws a day draws them.
  */
-data class GroupedTasks(val rows: List<Task>, val chips: List<SeriesChip>) {
+data class GroupedTasks(val rows: List<Task>, val chips: List<SeriesChip>, val missed: List<Task> = emptyList()) {
     /** The calendar's chips: dayGLANCE's SCHED and MONTH draw nothing for a project off the calendar. */
     val calendarChips: List<SeriesChip> get() = chips.filter { it.group.mode == SeriesMode.SUMMARY }
 
-    /** What a month cell draws, per date: the rows, and one all-day item per calendar chip. */
+    /** What a month cell draws, per date: the rows, one all-day item per calendar chip, and the missed tasks. */
     fun cellItems(): Map<LocalDate, List<Task>> =
-        (rows + calendarChips.map { it.asAllDayTask() }).filter { it.date != null }.groupBy { it.date!! }
+        (rows + calendarChips.map { it.asAllDayTask() } + missed).filter { it.date != null }.groupBy { it.date!! }
 
     companion object {
-        fun of(tasks: List<Task>, groups: List<SeriesGroup>): GroupedTasks {
-            if (groups.isEmpty()) return GroupedTasks(tasks, emptyList())
+        fun of(tasks: List<Task>, groups: List<SeriesGroup>, missed: List<Task> = emptyList()): GroupedTasks {
+            if (groups.isEmpty()) return GroupedTasks(tasks, emptyList(), missed)
             val byId = tasks.associateBy { it.id }
             val chips = groups.mapNotNull { g ->
                 // An occurrence given a time of its own is in no group; one just moved here, before
@@ -68,7 +70,7 @@ data class GroupedTasks(val rows: List<Task>, val chips: List<SeriesChip>) {
                 if (mine.isEmpty()) null else SeriesChip(g, mine)
             }
             val grouped = chips.flatMapTo(HashSet()) { c -> c.tasks.map { it.id } }
-            return GroupedTasks(if (grouped.isEmpty()) tasks else tasks.filter { it.id !in grouped }, chips)
+            return GroupedTasks(if (grouped.isEmpty()) tasks else tasks.filter { it.id !in grouped }, chips, missed)
         }
     }
 }

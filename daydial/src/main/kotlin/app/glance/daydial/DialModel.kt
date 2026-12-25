@@ -39,7 +39,11 @@ data class DialBlock(
      * It is in no total, the hub does not narrate it, and no focus session starts on it.
      */
     val skipped: Boolean = false,
+    /** With [skipped]: a task missed that day, not an event to pass over. All the same, and it says "missed". */
+    val missed: Boolean = false,
 ) {
+    /** What a [skipped] block is said to be. */
+    internal val skippedWord: String get() = if (missed) "missed" else "skipped"
     val endMin: Int get() = startMin + durationMin
 }
 

@@ -286,7 +286,8 @@ fun Task.toDialBlock(): DialBlock? {
         isAllDay = isAllDay,
         movable = completable,
         kind = if (isRestore) DialBlockKind.RESTORE else DialBlockKind.EFFORT,
-        skipped = skipped,
+        skipped = isOff,
+        missed = missed,
     )
 }
 

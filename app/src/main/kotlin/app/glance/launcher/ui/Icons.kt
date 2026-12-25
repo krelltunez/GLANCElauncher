@@ -100,6 +100,10 @@ object GlanceIcons {
         }
     }
 
+    val CircleX: ImageVector by lazy {
+        stroked("CircleX") { line("M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z"); line("m15 9-6 6"); line("m9 9 6 6") }
+    }
+
     val Target: ImageVector by lazy {
         stroked("Target") {
             line("M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z")

@@ -94,6 +94,8 @@ data class DayGlanceSnapshot(
     val meta: AppMeta = AppMeta.EMPTY,
     /** Repeating projects' days that stand as one item; empty from a dayGLANCE that sends none. */
     val seriesGroups: List<SeriesGroup> = emptyList(),
+    /** Tasks missed on their day; empty from a dayGLANCE that sends none. */
+    val missed: List<Task> = emptyList(),
 ) {
     val reflected: Set<String> get() = handledWrites.mapTo(HashSet()) { it.clientId } + createdClientIds
 }
@@ -137,6 +139,7 @@ object SnapshotParser {
             createdClientIds = rows.objects("tasks").mapNotNullTo(HashSet()) { it.str("clientId") },
             meta = appMeta(meta),
             seriesGroups = rows.objects("seriesGroups").mapNotNull { seriesGroup(it) },
+            missed = rows.objects("missed").mapNotNull { missed(it) },
         )
     }
 
@@ -189,6 +192,17 @@ object SnapshotParser {
             recurringId = o.str("recurringId"),
             // Only an event can be skipped; a dayGLANCE that does not send the mark skips nothing.
             skipped = o.str("source") == "calendar" && o.optBoolean("skipped", false),
+        )
+    }
+
+    /** A task missed on its day. One without a day has nowhere to stand; one without a time is all day. */
+    private fun missed(o: JSONObject): Task? {
+        val id = o.str("id") ?: return null
+        val date = date(o.str("date")) ?: return null
+        val start = if (o.optBoolean("isAllDay", false)) null else hhmm(o.str("startTime"))
+        return Task(
+            id = id, title = o.str("title") ?: "", date = date, startMin = start, durationMin = o.optInt("duration", 0),
+            isAllDay = start == null, colorHex = o.str("colorHex") ?: TaskColors.BLUE, projectId = o.str("projectId"), missed = true,
         )
     }
 

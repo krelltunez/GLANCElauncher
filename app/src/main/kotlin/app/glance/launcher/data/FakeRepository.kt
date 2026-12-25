@@ -25,6 +25,7 @@ class FakeRepository(
 
     private val _tasks = MutableStateFlow(seed.tasks)
     private val _seriesGroups = MutableStateFlow(seed.seriesGroups)
+    private val _missed = MutableStateFlow(seed.missed)
     private val _goals = MutableStateFlow(seed.goals)
     private val _projects = MutableStateFlow(seed.projects)
     private val _routines = MutableStateFlow(seed.routines)
@@ -40,6 +41,7 @@ class FakeRepository(
 
     override val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
     override val seriesGroups: StateFlow<List<SeriesGroup>> = _seriesGroups.asStateFlow()
+    override val missed: StateFlow<List<Task>> = _missed.asStateFlow()
     override val goals: StateFlow<List<Goal>> = _goals.asStateFlow()
     override val projects: StateFlow<List<Project>> = _projects.asStateFlow()
     override val routines: StateFlow<List<Routine>> = _routines.asStateFlow()
@@ -63,6 +65,7 @@ class FakeRepository(
     fun reseed(seed: FakeSeed = FakeSeed(LocalDate.now(clock), clock.instant(), clock.zone)) {
         _tasks.value = seed.tasks
         _seriesGroups.value = seed.seriesGroups
+        _missed.value = seed.missed
         _goals.value = seed.goals
         _projects.value = seed.projects
         _routines.value = seed.routines
@@ -263,6 +266,12 @@ class FakeSeed(val today: LocalDate, val now: Instant, val zone: ZoneId) {
                 done = tasks.count { it.completed }, total = tasks.size, taskIds = tasks.map { it.id },
             )
         }.sortedWith(compareBy({ it.date }, { it.title }))
+
+    /** One missed this morning and an all-day one yesterday, as dayGLANCE sends them. */
+    val missed: List<Task> = listOf(
+        Task("missed-insurance", "Call the insurance company", today, at(8, 30), 15, colorHex = TaskColors.RED, missed = true),
+        Task("missed-windows", "Clean the windows", today.minusDays(1), null, 0, isAllDay = true, colorHex = TaskColors.TEAL, missed = true),
+    )
 
     val tasks: List<Task> = buildList {
         addAll(series)

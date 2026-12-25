@@ -213,8 +213,7 @@ fun DayDial(
                 append(". ")
                 append(blocks.count { !it.isAllDay })
                 append(" blocks")
-                val skipped = blocks.count { it.skipped }
-                if (skipped > 0) append(", $skipped skipped")
+                for ((word, some) in blocks.filter { it.skipped && !it.isAllDay }.groupBy { it.skippedWord }) append(", ${some.size} $word")
             }
         }
 
@@ -1037,7 +1036,7 @@ internal fun DialHub(
                 ReadoutLine(
                     when {
                         drag != null -> if (drag.mode == DragMode.MOVE) "moving" else "resizing"
-                        b.block.skipped -> "skipped"
+                        b.block.skipped -> b.block.skippedWord
                         b.block.completed -> "completed"
                         nowMin != null -> relativePhrase(b, nowMin)
                         else -> ""
@@ -1271,7 +1270,7 @@ internal fun BlockActionSheet(
             val start = laidOut?.trueStart ?: block.startMin
             val end = laidOut?.trueEnd ?: block.endMin
             Text(
-                text = rangeText(start, end, use24HourClock) + " · " + formatDuration(block.durationMin) + if (block.skipped) " · skipped" else "",
+                text = rangeText(start, end, use24HourClock) + " · " + formatDuration(block.durationMin) + if (block.skipped) " · ${block.skippedWord}" else "",
                 color = DialColors.Ink.copy(alpha = 0.45f),
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),

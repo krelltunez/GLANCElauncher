@@ -63,7 +63,7 @@ object SchedAgenda {
         val seriesDay = (grouped.rows + grouped.chips.flatMap { it.tasks })
             .filter { it.recurringId != null && it.date != null && it.date >= today }
             .groupBy { it.recurringId!! }.mapValues { (_, tasks) -> tasks.minOf { it.date!! } }
-        return GroupedTasks(
+        return grouped.copy(
             rows = grouped.rows.filter { t ->
                 val date = t.date
                 t.recurringId == null || t.projectId == null || !t.isAllDay || date == null ||
@@ -90,6 +90,8 @@ object SchedAgenda {
      * The agenda's days. [tasks] are the rows drawn one by one, [chips] the repeating projects' days
      * beside them. A day also has the pieces of the night before's tasks that run past midnight
      * (dayGLANCE #2278), under the same filters; one in [overdueIds] is listed there, once.
+     * [missed] tasks stand among the rows at their planned time, under the filters alone: a miss is
+     * neither completed nor a past event, so neither switch hides it, as in the app.
      */
     fun days(
         tasks: List<Task>,
@@ -101,16 +103,18 @@ object SchedAgenda {
         now: LocalDateTime? = null,
         chips: List<SeriesChip> = emptyList(),
         overdueIds: Set<String> = emptySet(),
+        missed: List<Task> = emptyList(),
     ): List<SchedDay> {
+        val drawn = tasks + missed
         fun shows(t: Task) = filters.matches(t) && (!hideCompleted || !t.completed) && (!hidePastEvents || now == null || !isPastEvent(t, now))
         val deadlines = deadlinesByDate(tasks, today)
         return window.map { date ->
             SchedDay(
                 date = date,
-                tasks = tasksOn(tasks, date).filter(::shows),
+                tasks = tasksOn(drawn, date).filter(::shows),
                 deadlineTasks = deadlines[date].orEmpty().filter(filters::matches),
                 series = chipsOn(chips, date, filters, hideCompleted),
-                continuations = Overnight.continuationsFor(date, tasks).filter { shows(it.task) && it.task.id !in overdueIds },
+                continuations = Overnight.continuationsFor(date, drawn).filter { shows(it.task) && it.task.id !in overdueIds },
             )
         }
     }
@@ -172,8 +176,9 @@ object SchedAgenda {
     /**
      * The card's time treatment (Todoist model): a task whose start has passed keeps its place
      * with a red time label; an event that has ended fades like a completed task; a card whose
-     * window contains the current minute shows "Now" instead, unless it is a skipped event, which
-     * is not happening. All-day items never go stale before their day ends.
+     * window contains the current minute shows "Now" instead, unless it is a skipped event or a
+     * missed task, which is not happening; nor is a missed one past due.
+     * All-day items never go stale before their day ends.
      */
     fun cardState(task: Task, now: LocalDateTime, use24: Boolean): CardState {
         val isEvent = task.source == TaskSource.CALENDAR
@@ -194,12 +199,12 @@ object SchedAgenda {
             )
         // Tasks default to 30 min (the scheduler's default); events with no duration are instantaneous.
         val duration = if (task.durationMin > 0) task.durationMin else if (isEvent) 0 else 30
-        val inProgress = !task.isAllDay && !task.completed && !task.skipped && startAt != null &&
+        val inProgress = !task.isAllDay && !task.completed && !task.isOff && startAt != null &&
             !startAt.isAfter(now) && now.isBefore(startAt.plusMinutes(duration.toLong()))
         return CardState(
             timeLabel = timeLabel,
             inProgress = inProgress,
-            pastDue = timePassed && !isEvent && !task.completed && !inProgress,
+            pastDue = timePassed && !isEvent && !task.missed && !task.completed && !inProgress,
             finishedEvent = timePassed && isEvent,
         )
     }

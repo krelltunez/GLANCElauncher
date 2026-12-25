@@ -34,10 +34,17 @@ data class Task(
     val recurringId: String? = null,
     /** A calendar event the user marked as skipped in dayGLANCE (its #2554): still listed, but not happening. */
     val skipped: Boolean = false,
+    /**
+     * A task missed on [date] (dayGLANCE #2261): the record of what was planned, not a task. Its [id]
+     * is no task's, so nothing is ever written to it. It comes in the repository's own `missed` list.
+     */
+    val missed: Boolean = false,
 ) {
+    /** On the day but not happening on it: drawn struck through, its time free, never now or next. */
+    val isOff: Boolean get() = skipped || missed
     val isRestore: Boolean get() = energy == "restore" || (energy == null && RESTORE_WORDS.any { w -> title.lowercase().split(' ', ':').contains(w) })
     val isScheduled: Boolean get() = date != null && (startMin != null || isAllDay)
-    val completable: Boolean get() = source != TaskSource.CALENDAR
+    val completable: Boolean get() = source != TaskSource.CALENDAR && !missed
     val tags: List<String>
         get() = Regex("(?<=^|\\s)#([\\p{L}\\p{N}_/-]+)").findAll(title).map { it.groupValues[1].lowercase() }.toList()
     /** [title] as it is shown: no tags and no [[wikilinks]]. */

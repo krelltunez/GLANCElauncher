@@ -78,6 +78,7 @@ class ProviderRepository(
 
     private val _tasks = MutableStateFlow(fallback.tasks.value)
     private val _seriesGroups = MutableStateFlow(fallback.seriesGroups.value)
+    private val _missed = MutableStateFlow(fallback.missed.value)
     private val _goals = MutableStateFlow(fallback.goals.value)
     private val _projects = MutableStateFlow(fallback.projects.value)
     private val _routines = MutableStateFlow(fallback.routines.value)
@@ -94,6 +95,7 @@ class ProviderRepository(
 
     override val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
     override val seriesGroups: StateFlow<List<SeriesGroup>> = _seriesGroups.asStateFlow()
+    override val missed: StateFlow<List<Task>> = _missed.asStateFlow()
     override val goals: StateFlow<List<Goal>> = _goals.asStateFlow()
     override val projects: StateFlow<List<Project>> = _projects.asStateFlow()
     override val routines: StateFlow<List<Routine>> = _routines.asStateFlow()
@@ -165,7 +167,7 @@ class ProviderRepository(
             recompute()
         }
         // Demo-mode writes go to the fallback, whose flows then move; mirror them.
-        for (flow in listOf(fallback.tasks, fallback.seriesGroups, fallback.goals, fallback.projects, fallback.routines, fallback.frames, fallback.dayShape, fallback.weather, fallback.chores, fallback.people, fallback.choreActivity, fallback.thingGlance, fallback.lifeGlance)) {
+        for (flow in listOf(fallback.tasks, fallback.seriesGroups, fallback.missed, fallback.goals, fallback.projects, fallback.routines, fallback.frames, fallback.dayShape, fallback.weather, fallback.chores, fallback.people, fallback.choreActivity, fallback.thingGlance, fallback.lifeGlance)) {
             scope.launch { flow.collect { recompute() } }
         }
         scope.launch { demoOverride.collect { recompute() } }
@@ -320,6 +322,7 @@ class ProviderRepository(
         val lastPending = pending.filter { it.app == GlanceApp.LASTGLANCE }
         _tasks.value = if (d != null) Outbox.applyToTasks(d.tasks, dayPending) else fallback.tasks.value
         _seriesGroups.value = d?.seriesGroups ?: fallback.seriesGroups.value
+        _missed.value = d?.missed ?: fallback.missed.value
         _goals.value = d?.goals ?: fallback.goals.value
         _projects.value = d?.projects ?: fallback.projects.value
         _routines.value = if (d != null) Outbox.applyToRoutines(d.routines, dayPending) else fallback.routines.value

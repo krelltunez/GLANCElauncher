@@ -18,6 +18,11 @@ interface GlanceRepository {
      * there are none or the app sends none. [GroupedTasks.of] splits the rows by them.
      */
     val seriesGroups: StateFlow<List<SeriesGroup>>
+    /**
+     * Tasks missed on their day ([Task.missed]), over the days the month grid can show; empty from a
+     * dayGLANCE that sends none. Never among [tasks]: they are drawn, and listed or counted nowhere.
+     */
+    val missed: StateFlow<List<Task>>
     val goals: StateFlow<List<Goal>>
     val projects: StateFlow<List<Project>>
     val routines: StateFlow<List<Routine>>

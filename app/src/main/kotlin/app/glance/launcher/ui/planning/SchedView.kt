@@ -161,6 +161,7 @@ fun SchedView(
         SchedAgenda.days(
             shown.rows, window, today, filters, controller.schedHideCompleted, controller.schedHidePastEvents, now, shown.calendarChips,
             overdueIds = overdue.mapTo(HashSet()) { it.task.id },
+            missed = shown.missed,
         )
     }
     // The launcher's routines are today's set.
@@ -339,13 +340,15 @@ private fun SchedTaskCard(
     val locale = Locale.getDefault()
     val hex = hexColor(task.colorHex)
     val isEvent = task.source == TaskSource.CALENDAR
+    // An event and a missed task are only looked at: no checkbox, notes button or postponing.
+    val readOnly = isEvent || task.missed
     val state = SchedAgenda.cardState(task, now, use24)
     val timeLabel = if (continuation != null) "${formatClock(continuation.startMinutes, use24)} · ${continuation.minutes}m" else state.timeLabel
     val tags = task.tags
     val project = projects.firstOrNull { it.id == task.projectId }
     val linkUrl = remember(task.title, task.notes) { URL_REGEX.find(task.title)?.value ?: URL_REGEX.find(task.notes)?.value }
     val hasNotes = task.notes.isNotBlank()
-    val canPostpone = !isEvent && !task.completed && task.date != null && !isInbox && onSchedule == null
+    val canPostpone = !readOnly && !task.completed && task.date != null && !isInbox && onSchedule == null
     val monthDay = DateTimeFormatter.ofPattern("MMM d", locale)
 
     Row(
@@ -356,14 +359,19 @@ private fun SchedTaskCard(
             .background(c.card, CardShape)
             .border(1.dp, c.border, CardShape)
             .leftBorder(hex)
-            .then(if (task.skipped) Modifier.skippedHatch(c.isDark) else Modifier)
+            .then(if (task.isOff) Modifier.skippedHatch(c.isDark) else Modifier)
             // In the app an event's card is inert; the launcher's only affordance is the deep link, so it opens the day.
-            .clickable { if (isEvent) GlanceIntents.openDay(context, task.date ?: LocalDate.now()) else GlanceIntents.openTask(context, task.id) }
+            // So does a missed task's: the app's day has its panel (why, Restore, Add again), and its id is no task's.
+            .clickable { if (readOnly) GlanceIntents.openDay(context, task.date ?: LocalDate.now()) else GlanceIntents.openTask(context, task.id) }
             .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!isEvent) {
+        if (task.missed) {
+            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                Icon(GlanceIcons.CircleX, null, tint = c.textSecondary, modifier = Modifier.size(22.dp).alpha(0.5f))
+            }
+        } else if (!isEvent) {
             TaskCheckbox(task, controller)
         } else {
             // A read-only calendar event: a calendar glyph where the checkbox would be, so the slot
@@ -375,7 +383,7 @@ private fun SchedTaskCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 task.cleanTitle, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                textDecoration = if (task.completed || task.skipped) TextDecoration.LineThrough else null,
+                textDecoration = if (task.completed || task.isOff) TextDecoration.LineThrough else null,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             // Meta row: always rendered on editable tasks so cards stay uniform.
@@ -391,7 +399,7 @@ private fun SchedTaskCard(
                         Text(ownDate.format(monthDay), color = Amber500, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                     if (state.inProgress) NowBadge()
-                    if (task.skipped) Text("SKIPPED", color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false)
+                    if (task.isOff) Text(if (task.missed) "MISSED" else "SKIPPED", color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false)
                     if (timeLabel.isNotEmpty()) {
                         Text(
                             timeLabel, fontSize = 14.sp,
@@ -408,7 +416,7 @@ private fun SchedTaskCard(
                     if (task.recurringId != null) {
                         Icon(GlanceIcons.Repeat, "Repeats", tint = c.textSecondary, modifier = Modifier.size(META_ICON).alpha(0.6f))
                     }
-                    if (!isEvent) {
+                    if (!readOnly) {
                         MetaHit(onClick = { GlanceIntents.openTask(context, task.id) }) {
                             Icon(
                                 GlanceIcons.FileText, if (hasNotes) "Notes" else "Add notes",

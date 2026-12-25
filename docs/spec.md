@@ -144,7 +144,7 @@ previous day's overrun carried in, the focus-block rule, labels yielding to the 
 the layers from face to needle, the hub (clock, weekday with chevrons, Lora date, readout),
 the action sheet, and the complications tiers. A skipped calendar event is faded and
 striped, read as "skipped" when tapped, passed over by the hub and in none of the legend's
-totals (D93). Its single dark look holds in both launcher
+totals (D93); a missed task is drawn the same and reads "missed" (D94). Its single dark look holds in both launcher
 themes, as in the app. The reference's rules are ported as JUnit tests.
 
 **Launcher-only gestures** (D1, D2). The in-app dial has no drag; the launcher adds them on
@@ -178,12 +178,12 @@ long-pressed for diagnostics. Taps deep-link into the app; nothing is edited in 
 the writes the repository offers (complete, schedule, postpone, log).
 
 **dayGLANCE's page**: the month grid on the in-app cell metrics (bands in lanes, calendar
-events capped darker, diamonds for deadlines, a +N badge, a done task or skipped event at half strength), with the selected day feeding the
+events capped darker, diamonds for deadlines, a +N badge, a done or missed task or a skipped event at half strength), with the selected day feeding the
 agenda (a grouped project's day is one mark, D84); the agenda, a direct port of SCHED (`SchedView.jsx`, `SchedTaskCard.jsx`,
 `SchedDayExtras.jsx`, `SchedFilterPopup.jsx`) with its rules as pure, tested functions (D24):
 the rolling 14-day window from the selected day, the Overdue section, deadline cards with a
 checkbox, today's routine pills, which leave as they are ticked, the uniform two-line card, a
-skipped calendar event hatched and struck through, the night before's task that runs past
+skipped calendar event or missed task hatched and struck through (D94), the night before's task that runs past
 midnight, one card for a grouped project's day right under the date (D84) and only for its
 current or next day (D92), the filter sheet, whose selections are remembered (D61); then Goals (rings with per-project bars, soonest target date first, D67) and Projects
 (cards with progress, and a line for today where work repeats, D86). The "+" is orange and opens the one-line task sheet at once (through
@@ -342,7 +342,7 @@ same trigger as the widget snapshot (every data change while the app runs). Its 
 launcher's models, not the widgets': dayGLANCE tasks with id, title, date, start, duration,
 all-day, completed and completed-at, colour, priority, notes, project id, deadline, source and
 energy; the repeating projects' days it draws as one item (`seriesGroups`, D84, which an older
-dayGLANCE does not serve); goals; projects; routines with completion dates; frames with their weekdays; the day
+dayGLANCE does not serve); the tasks missed on their day (`missed`, D94, optional too); goals; projects; routines with completion dates; frames with their weekdays; the day
 shape (awake window, sun times, 24-hour setting). lastGLANCE: chores with category, cadence,
 last done, icon name and season; people with circle, cadence, last interaction and channel,
 reciprocity and their dates; and, in its meta row, a year of chore completions a day for the

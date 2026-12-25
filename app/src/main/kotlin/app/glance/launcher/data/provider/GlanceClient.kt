@@ -37,9 +37,9 @@ enum class GlanceApp(
     DAYGLANCE("com.dayglance.app", "com.dayglance.app.launcher", "com.dayglance.app.launcher.LauncherIntentReceiver",
         // Every collection SnapshotParser.dayGlance reads: one left out here is never queried, and
         // its part of the launcher stays empty with nothing failing (the weather ring did).
-        listOf("meta", "tasks", "goals", "projects", "routines", "frames", "dayShape", "weather", "seriesGroups"),
-        // Newer than the rest (dayGLANCE #2593).
-        optional = setOf("seriesGroups")),
+        listOf("meta", "tasks", "goals", "projects", "routines", "frames", "dayShape", "weather", "seriesGroups", "missed"),
+        // Newer than the rest (dayGLANCE #2593, #2656).
+        optional = setOf("seriesGroups", "missed")),
     LASTGLANCE("com.lastglance.app", "com.lastglance.app.launcher", "com.lastglance.app.launcher.LauncherIntentReceiver",
         listOf("meta", "chores", "people")),
     THINGGLANCE("com.thingglance.app", "com.thingglance.app.launcher", "com.thingglance.app.launcher.LauncherIntentReceiver",

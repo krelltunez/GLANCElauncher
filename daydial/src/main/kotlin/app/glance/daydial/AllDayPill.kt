@@ -23,14 +23,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
  * The "All Day" pill beside the dial: one wrapping row of all-day items as chips (a 6dp dot in
- * the muted colour plus the title, incomplete first), and a second wrapping row for the
+ * the muted colour plus the title, incomplete first; a missed one is dimmed like a done one and
+ * struck through), and a second wrapping row for the
  * deadlines (a rose dot). Each chip is a button; rows wrap rather than truncate, and a chip
  * ellipsises only when its title is longer than the whole row. An item with a
  * [DialBlock.count] shows it whole after the title, which gives way first.
@@ -62,7 +66,7 @@ fun AllDayPill(
     onItemTap: (DialBlock) -> Unit = {},
 ) {
     val onLight = ink.luminance() < 0.5f
-    val sorted = items.filter { it.isAllDay }.sortedBy { it.completed }
+    val sorted = items.filter { it.isAllDay }.sortedBy { it.completed || it.skipped }
     Column(
         modifier
             .background(ink.copy(alpha = 0.04f), RoundedCornerShape(16.dp))
@@ -140,18 +144,22 @@ private fun Chip(b: DialBlock, dotFor: (DialBlock) -> Color, sans: FontFamily, i
     ) {
         Box(Modifier.size(6.dp).background(dotFor(b), CircleShape))
         Spacer(Modifier.width(6.dp))
-        val alpha = if (b.completed) 0.4f else 0.85f
+        val alpha = if (b.completed || b.skipped) 0.4f else 0.85f
         val cap = if (capped) Modifier.widthIn(max = 200.dp) else Modifier
         val count = b.count
+        val title = if (count == null) titleWithoutTags(b.title) else b.title
+        // Struck through says nothing to a screen reader.
+        val said = if (b.skipped) Modifier.semantics { contentDescription = "$title, ${b.skippedWord}" } else Modifier
         Text(
-            if (count == null) titleWithoutTags(b.title) else b.title,
+            title,
+            textDecoration = if (b.skipped) TextDecoration.LineThrough else null,
             color = ink.copy(alpha = alpha),
             fontSize = 14.sp,
             fontFamily = sans,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // Weighted, the title is measured after the count and takes what that leaves.
-            modifier = if (count == null) cap else Modifier.weight(1f, fill = false).then(cap),
+            modifier = (if (count == null) cap else Modifier.weight(1f, fill = false).then(cap)).then(said),
         )
         if (count != null) {
             Spacer(Modifier.width(6.dp))

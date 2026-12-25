@@ -126,9 +126,10 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
     val repo = controller.repository
     val allTasks by repo.tasks.collectAsState()
     val seriesGroups by repo.seriesGroups.collectAsState()
+    val missed by repo.missed.collectAsState()
     // A repeating project's day that dayGLANCE draws as one item is one item here too: everything
     // below draws and counts the rows left, and the pill and the week strip draw the chips.
-    val grouped = remember(allTasks, seriesGroups) { GroupedTasks.of(allTasks, seriesGroups) }
+    val grouped = remember(allTasks, seriesGroups, missed) { GroupedTasks.of(allTasks, seriesGroups, missed) }
     val tasks = grouped.rows
     val frames by repo.frames.collectAsState()
     val routines by repo.routines.collectAsState()
@@ -149,14 +150,21 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
     val layers = shape.dialLayers
     val dialTasks = remember(tasks, layers) { layers.dialTasks(tasks) }
     val dayTasks = remember(dialTasks, date) { dialTasks.filter { it.date == date } }
-    val dayBlocks = remember(dayTasks) { dayTasks.mapNotNull { it.toDialBlock() } }
+    // The day's missed tasks are on the ring and in the pill, and in none of what is counted from the tasks.
+    val dayMissed = remember(missed, date) { missed.filter { it.date == date } }
+    val dayBlocks = remember(dayTasks, dayMissed) { (dayTasks + dayMissed).mapNotNull { it.toDialBlock() } }
     // The pill stands in for the Day Dial's All Day pill, so it has a chip for a project off the
     // calendar as well, as the app's has.
     val dayChips = remember(grouped, date) { grouped.chips.filter { it.group.date == date } }
     val allDayBlocks = remember(dayBlocks, dayChips) { dayBlocks.filter { it.isAllDay } + dayChips.map { it.toDialBlock() } }
     val onPillTap = { b: app.glance.daydial.DialBlock ->
         val chip = dayChips.firstOrNull { it.group.id == b.id }
-        if (chip != null) controller.seriesOpen = chip else GlanceIntents.openTask(context, b.id)
+        when {
+            chip != null -> controller.seriesOpen = chip
+            // No task to open: the app's Day Dial has what can be done about a miss.
+            dayMissed.any { it.id == b.id } -> GlanceIntents.openDay(context, date, dial = true)
+            else -> GlanceIntents.openTask(context, b.id)
+        }
     }
     // Deadlines due within a week of the shown day, from anywhere (Inbox included), soonest first,
     // as chips beside the all-day items. The chip text carries the distance ("in 2d").
@@ -247,7 +255,7 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                     }
                 },
                 dial = { side ->
-                    DialPanel(controller, dayBlocks, dialTasks, dialFrames, dialRoutines, shape, nowMin, today, date, use24, lastGlance, Modifier.size(side), showComplications = false, facePadding = 2.dp)
+                    DialPanel(controller, dayBlocks, dialTasks, missed, dialFrames, dialRoutines, shape, nowMin, today, date, use24, lastGlance, Modifier.size(side), showComplications = false, facePadding = 2.dp)
                 },
                 // The pill is two lines at most (one per row, the rest behind "+N", which opens
                 // dayGLANCE's day): wrapping to three or four took that height from the dial.
@@ -280,7 +288,7 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                     contentAlignment = Alignment.Center,
                 ) {
                     // The whole panel, not the dial's square: the corner readouts use the room above and below.
-                    DialPanel(controller, dayBlocks, dialTasks, dialFrames, dialRoutines, shape, nowMin, today, date, use24, lastGlance, Modifier.fillMaxSize())
+                    DialPanel(controller, dayBlocks, dialTasks, missed, dialFrames, dialRoutines, shape, nowMin, today, date, use24, lastGlance, Modifier.fillMaxSize())
                 }
                 Spacer(Modifier.width(16.dp))
                 // Everything takes its natural height except the week strip, which gets what is left.
@@ -326,7 +334,7 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                         contentAlignment = Alignment.Center,
                     ) {
                         // The whole panel, not the dial's square: the corner readouts use the room at the sides.
-                        DialPanel(controller, dayBlocks, dialTasks, dialFrames, dialRoutines, shape, nowMin, today, date, use24, lastGlance, Modifier.fillMaxSize())
+                        DialPanel(controller, dayBlocks, dialTasks, missed, dialFrames, dialRoutines, shape, nowMin, today, date, use24, lastGlance, Modifier.fillMaxSize())
                     }
                 }
                 Spacer(Modifier.height(gap))
@@ -688,6 +696,8 @@ private fun DialPanel(
     controller: LauncherController,
     dayBlocks: List<app.glance.daydial.DialBlock>,
     tasks: List<Task>,
+    /** Tasks missed on their day: drawn, and never among [tasks], which the corners count. */
+    missed: List<Task>,
     dialFrames: List<app.glance.daydial.DialFrame>,
     dialRoutines: List<app.glance.daydial.DialRoutine>,
     shape: app.glance.launcher.data.DayShape,
@@ -726,16 +736,20 @@ private fun DialPanel(
         if (date != today || alarmPrefs?.on == false) null
         else DialAlarm.mark(System.currentTimeMillis(), alarmMs, alarmPrefs?.fromMin ?: DialAlarm.DEFAULT_FROM_MIN, java.time.ZoneId.systemDefault())
     }
-    val prevBlocks = remember(tasks, date) { tasks.filter { it.date == date.minusDays(1) }.mapNotNull { it.toDialBlock() } }
+    val prevBlocks = remember(tasks, missed, date) { (tasks + missed).filter { it.date == date.minusDays(1) }.mapNotNull { it.toDialBlock() } }
     val tasksById = remember(tasks) { tasks.associateBy { it.id } }
+    val missedById = remember(missed) { missed.associateBy { it.id } }
 
-    val callbacks = remember(controller, date, tasksById) {
+    val callbacks = remember(controller, date, tasksById, missedById) {
         DayDialCallbacks(
             onToggleComplete = { b -> tasksById[b.id]?.let { controller.toggleTask(it) } },
             onToggleRoutine = { r -> controller.toggleRoutine(r.id) },
             onMoveBlock = { b, start -> controller.moveTask(b.id, start) },
             onResizeBlock = { b, dur -> controller.resizeTask(b.id, dur) },
-            onOpenBlock = { b -> GlanceIntents.openTask(context, b.id) },
+            onOpenBlock = { b ->
+                val miss = missedById[b.id]
+                if (miss?.date != null) GlanceIntents.openDay(context, miss.date, dial = true) else GlanceIntents.openTask(context, b.id)
+            },
             onCreateAt = { start -> controller.createTaskAt(date, start) },
             onStartFocus = { b -> GlanceIntents.openDayGlance(context, "dayglance://startFocus?id=${b.id}") },
             onStepDay = { d -> controller.stepDialDay(d) },

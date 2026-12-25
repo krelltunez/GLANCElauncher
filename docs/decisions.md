@@ -1211,3 +1211,22 @@ entries by number, so the numbers never change. Files and pull requests named "i
       Unblocked. A frame's free time without dayGLANCE's own slots leaves it out as well.
     - A month cell and the week strip draw its band at half strength, as a done task's. A band is
       too thin for stripes.
+
+94. **A missed task stays on its day.** dayGLANCE keeps a task logged as missed on the timeline
+    where it was planned (its #2261), and since its #2656 sends those in a `missed` collection.
+    Each row is a record of what was planned, not a task: its id is no task's.
+
+    They are kept apart from `tasks` from the parser on (`GlanceRepository.missed`,
+    `GroupedTasks.missed`), so Overdue, search, the Inbox count, the Done ring and project
+    progress cannot take one for something to do. Only what draws a day adds them:
+
+    - The agenda: a skipped event's card, hatched and struck through, that says MISSED, with a
+      crossed circle where the checkbox would be and no buttons. "Completed" and "Past events" do
+      not hide it, since it is neither; the colour, tag and project filters do, as in SCHED.
+    - The dial: as a skipped event (D93), reading "missed". It is in no total and its time is free.
+    - The pill: dimmed, struck through, after the open items.
+    - A month cell and the week strip: at half strength.
+
+    A tap opens the day in dayGLANCE, whose panel says why it was missed and offers Restore or
+    Add again. dayGLANCE leaves the reason out of what it sends, since others see a home screen.
+    The collection is optional, as `seriesGroups` is (D84): an older dayGLANCE sends none.

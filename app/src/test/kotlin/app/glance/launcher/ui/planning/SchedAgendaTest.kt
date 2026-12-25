@@ -166,6 +166,32 @@ class SchedAgendaTest {
     }
 
     @Test
+    fun `a missed task stands at its planned time, and only the filters hide it`() {
+        val letter = task("Letter #post", start = 8 * 60).copy(missed = true)
+        val bins = task("Bins", start = null, allDay = true).copy(missed = true)
+        val late = task("Film", date = today.minusDays(1), start = 23 * 60, dur = 120).copy(missed = true)
+        val tasks = listOf(task("Standup", start = 7 * 60), task("Lunch", start = 12 * 60))
+        fun day(filters: SchedFilters = SchedFilters.NONE) = SchedAgenda.days(
+            tasks, listOf(today), today, filters, hideCompleted = true, hidePastEvents = true, now = now, missed = listOf(letter, bins, late),
+        ).single()
+        assertEquals(listOf("Bins", "Standup", "Letter #post", "Lunch"), day().tasks.map { it.title })
+        assertEquals(listOf("Film" to 60), day().continuations.map { it.task.title to it.minutes })
+        assertEquals(listOf("Letter #post"), day(SchedFilters.NONE.toggleTag("post")).tasks.map { it.title })
+    }
+
+    @Test
+    fun `a missed task is never now, past due or completable, and survives the once-a-project rule`() {
+        val over = task("Letter", start = 8 * 60).copy(missed = true)
+        val running = task("Letter", start = 10 * 60, dur = 60).copy(missed = true)
+        for (t in listOf(over, running)) {
+            val state = SchedAgenda.cardState(t, now, true)
+            assertEquals(listOf(false, false, false, false), listOf(state.inProgress, state.pastDue, state.finishedEvent, t.completable))
+        }
+        assertTrue(SchedAgenda.cardState(over.copy(missed = false), now, true).pastDue)
+        assertEquals(listOf(over), SchedAgenda.currentRepeats(GroupedTasks(emptyList(), emptyList(), listOf(over)), today).missed)
+    }
+
+    @Test
     fun `missed occurrences of a grouped project are not overdue, one drawn task by task still is`() {
         val missed = task("Water", date = today.minusDays(3), start = null, allDay = true)
         val each = task("Stretch", date = today.minusDays(3), start = null, allDay = true)

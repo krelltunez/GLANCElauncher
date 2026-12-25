@@ -58,7 +58,7 @@ android {
         // the last code uploaded to Play (31), so a fresh checkout's script suggests the next one,
         // and a dev build installs over the Play build without a downgrade error.
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 31
-        versionName = "1.2.0"
+        versionName = "1.3.0"
     }
 
     signingConfigs {

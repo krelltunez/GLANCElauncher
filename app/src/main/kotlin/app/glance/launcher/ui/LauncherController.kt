@@ -62,6 +62,8 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
     var pinnedEditorOpen by mutableStateOf(false)
     /** The long-press menu of a pinned app or shortcut on Home ([app.glance.launcher.ui.common.AppMenu]). */
     var appMenuFor by mutableStateOf<app.glance.launcher.apps.Pin?>(null)
+    /** The list of shortcuts apps let the user make ([app.glance.launcher.ui.common.ShortcutPicker]) is open. */
+    var shortcutPicker by mutableStateOf<ShortcutPick?>(null)
     /**
      * Bumped to ask the root to scroll to [planningTarget]'s planning page ([showPlanning]). A
      * counter rather than the app alone, so asking for the same page twice scrolls twice.
@@ -107,6 +109,9 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
     var schedDaysShown by mutableStateOf(SchedAgenda.INITIAL_DAYS)
     var toast by mutableStateOf<String?>(null)
 
+    /** Which app's kinds of shortcut the picker lists, or every app's. */
+    data class ShortcutPick(val packageName: String? = null)
+
     enum class PickMode { HOME, DOCK }
 
     private fun saveSchedView(view: SchedViewPrefs) {
@@ -145,6 +150,7 @@ class LauncherController(val graph: AppGraph, private val scope: CoroutineScope)
         notificationHistoryOpen = false
         pinnedEditorOpen = false
         appMenuFor = null
+        shortcutPicker = null
         schedFiltersOpen = false
         seriesOpen = null
         quickAdd = null

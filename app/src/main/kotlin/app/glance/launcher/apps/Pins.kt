@@ -73,6 +73,8 @@ object Pins {
         val out = LinkedHashMap<String, MutableSet<String>>()
         for (key in keys) {
             val (pkg, id) = shortcutOf(key) ?: continue
+            // Made in an app's picker and kept by the launcher: Android has no such shortcut to pin.
+            if (CreatedShortcuts.isCreated(id)) continue
             out.getOrPut(pkg) { LinkedHashSet() } += id
         }
         return out

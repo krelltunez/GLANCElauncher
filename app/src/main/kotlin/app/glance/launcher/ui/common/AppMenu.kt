@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.glance.launcher.apps.AppShortcut
 import app.glance.launcher.apps.AppsRepository
+import app.glance.launcher.apps.CreateShortcutActivity
 import app.glance.launcher.apps.Pin
 import app.glance.launcher.apps.Pins
 import app.glance.launcher.apps.ShortcutMenu
@@ -47,19 +48,21 @@ import app.glance.launcher.ui.theme.GlanceTheme
  * drawer, and for a pinned shortcut. Pure, tested on the JVM; [AppMenu] draws them.
  */
 object AppMenuRows {
-    enum class Row { OPEN_APP, APP_INFO, TOGGLE_HIDDEN, TOGGLE_HOME, TOGGLE_DOCK, REMOVE_FROM_HOME, UNINSTALL }
+    enum class Row { CREATE_SHORTCUT, OPEN_APP, APP_INFO, TOGGLE_HIDDEN, TOGGLE_HOME, TOGGLE_DOCK, REMOVE_FROM_HOME, UNINSTALL }
 
     /**
      * An app gets the drawer's full menu, wherever it was long-pressed, so the same press always
      * offers the same things. A pinned shortcut is not an app: hiding, the dock and uninstalling
      * would act on an app the user did not press, so it offers its app, the app's info and its
-     * own removal.
+     * own removal. An app whose shortcuts are made in a picker of its own ([createsShortcuts],
+     * Tasker) leads with that.
      */
-    fun forPin(shortcut: Boolean): List<Row> =
+    fun forPin(shortcut: Boolean, createsShortcuts: Boolean = false): List<Row> =
         if (shortcut) listOf(Row.OPEN_APP, Row.APP_INFO, Row.REMOVE_FROM_HOME)
-        else listOf(Row.APP_INFO, Row.TOGGLE_HIDDEN, Row.TOGGLE_HOME, Row.TOGGLE_DOCK, Row.UNINSTALL)
+        else listOfNotNull(Row.CREATE_SHORTCUT.takeIf { createsShortcuts }, Row.APP_INFO, Row.TOGGLE_HIDDEN, Row.TOGGLE_HOME, Row.TOGGLE_DOCK, Row.UNINSTALL)
 
     fun label(row: Row, appLabel: String, hidden: Boolean, homePinned: Boolean, dockPinned: Boolean): String = when (row) {
+        Row.CREATE_SHORTCUT -> "Create a shortcut"
         Row.OPEN_APP -> "Open $appLabel"
         Row.APP_INFO -> "App info"
         Row.TOGGLE_HIDDEN -> if (hidden) "Show in drawer" else "Hide from drawer"
@@ -98,7 +101,9 @@ fun AppMenu(controller: LauncherController, pin: Pin, onDismiss: () -> Unit) {
         if (pin is Pin.App) ShortcutMenu.forApp(allShortcuts, packageName) else emptyList()
     }
     val appKey = entry?.key
-    val rows = AppMenuRows.forPin(shortcut = pin is Pin.Shortcut)
+    // One app's query, made before the first frame so that no row joins the menu under a finger.
+    val creators = remember(pin) { if (pin is Pin.App) apps.shortcutCreators(packageName) else emptyList() }
+    val rows = AppMenuRows.forPin(shortcut = pin is Pin.Shortcut, createsShortcuts = creators.isNotEmpty())
         // A shortcut whose app is gone (or not loaded yet) has nothing to open.
         .filter { it != AppMenuRows.Row.OPEN_APP || entry != null }
 
@@ -142,6 +147,9 @@ fun AppMenu(controller: LauncherController, pin: Pin, onDismiss: () -> Unit) {
                 MenuRow(label, danger = row == AppMenuRows.Row.UNINSTALL) {
                     act {
                         when (row) {
+                            AppMenuRows.Row.CREATE_SHORTCUT ->
+                                if (creators.size == 1) CreateShortcutActivity.start(context, creators.single())
+                                else controller.shortcutPicker = LauncherController.ShortcutPick(packageName)
                             AppMenuRows.Row.OPEN_APP -> entry?.let { apps.launch(it) }
                             AppMenuRows.Row.APP_INFO -> openPackageIntent(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageName)
                             AppMenuRows.Row.TOGGLE_HIDDEN -> appKey?.let { prefs.setHidden(it, it !in hidden) }

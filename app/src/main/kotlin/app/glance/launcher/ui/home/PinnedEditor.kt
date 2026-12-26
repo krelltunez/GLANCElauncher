@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import app.glance.launcher.ui.GlanceIcons
 import app.glance.launcher.ui.LauncherController
 import app.glance.launcher.ui.common.AppIcon
 import app.glance.launcher.ui.common.PinIcon
@@ -164,6 +165,23 @@ fun PinnedEditor(controller: LauncherController, modifier: Modifier = Modifier) 
                     Text(entry.label, color = c.textSecondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(c.card, RoundedCornerShape(12.dp))
+                .border(1.dp, c.border, RoundedCornerShape(12.dp))
+                .clickable { controller.shortcutPicker = LauncherController.ShortcutPick() }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(GlanceIcons.Plus, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Create a shortcut", color = c.text, fontSize = 14.sp)
+            Spacer(Modifier.width(8.dp))
+            Text("such as a Tasker task", color = c.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         Spacer(Modifier.height(16.dp))

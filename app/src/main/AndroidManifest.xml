@@ -90,6 +90,13 @@
             </intent-filter>
         </activity>
 
+        <!-- An app's own shortcut picker, such as Tasker's task list (apps/CreateShortcutActivity.kt):
+             the launcher starts it over Home and takes the picker's answer. -->
+        <activity
+            android:name=".apps.CreateShortcutActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GLANCElauncher.Translucent" />
+
         <!-- Notification dots (system/NotificationDotsService.kt): bound by the system only once
              the user grants notification access from Settings. -->
         <service

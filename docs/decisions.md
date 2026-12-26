@@ -1230,3 +1230,23 @@ entries by number, so the numbers never change. Files and pull requests named "i
     A tap opens the day in dayGLANCE, whose panel says why it was missed and offers Restore or
     Add again. dayGLANCE leaves the reason out of what it sends, since others see a home screen.
     The collection is optional, as `seriesGroups` is (D84): an older dayGLANCE sends none.
+
+95. **Shortcuts made in an app's own picker (Tasker).** Decisions 47 and 48 cover the shortcuts
+    Android keeps: what an app publishes, and what it asks to pin. Tasker's tasks come by the older
+    road, `ACTION_CREATE_SHORTCUT`: the launcher opens the app's picker, the user chooses, and the
+    picker answers. Nothing opened it, so there was no way to put a task on Home.
+
+    - "Create a shortcut" is in the pinned editor, listing every app with such a picker
+      (`ShortcutPicker`), and leads the long-press menu of an app that has one.
+      `CreateShortcutActivity` runs the picker, since HOME itself may be dropped while it is up.
+    - A picker answers in one of two forms. The newer is a pin request, accepted as D48's. The older
+      is a name, an intent and an icon, which the launcher has to keep: `CreatedShortcuts`, a
+      setting of its own with the icon as a small PNG in it, so a settings export carries it.
+    - A kept one joins `AppsRepository.shortcuts`, so the pinned row, its menu, the editor and
+      search take it as any other. It is left out of what Android is told to pin, which knows no
+      such shortcut. It lives as long as its Home pin: removing the pin deletes it.
+    - Its intent runs as the launcher, so it may do no more than the app that made it could: not
+      into the launcher itself, not to an activity behind a permission that app lacks, and with no
+      access to content passed on. An intent kept as text holds only plain extras.
+    - One that cannot start opens its app, as in D47. That includes a shortcut that places a call
+      directly, as the launcher has no permission to call.

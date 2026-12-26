@@ -60,6 +60,9 @@ portrait.
 - **App drawer.** Alphabetical and searchable, with apps you opened recently at the top. Hide apps,
   pin them to Home or the taskbar, and reach an app's shortcuts from a long press. Swipe up on Home
   to open it and down to close it.
+- **Shortcuts you create.** For apps with a shortcut picker of their own, such as Tasker: long-press
+  the app and choose **Create a shortcut**, or start from the pencil beside Home's pinned apps. Pick
+  the task, and it joins the pinned apps and search.
 - **Taskbar.** Optional, under every page: pinned apps on the left, recent ones on the right. Drag
   an icon upward to open it in split screen.
 - **Small things a home screen should do.** Notification dots, themed icons (Android 13 and

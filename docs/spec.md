@@ -125,10 +125,11 @@ today's calendar), a Done ring weighed by minutes (bottom left, opens today's di
 count (bottom right, opens the Soon filter), the last a launcher-only addition (D17, D19).
 
 **Pinned apps.** One row, showing what fits, with a "+N" button for the rest (D41). Pins can be
-apps or shortcuts another app asked to add to Home (D48). Tap launches; a long press opens the
+apps, shortcuts another app asked to add to Home (D48) or shortcuts made in an app's own picker
+(D95). Tap launches; a long press opens the
 app's menu (D53), and a long-press drag upward launches in split screen, like the taskbar. The
 pencil opens an editor: the pins on top with long-press drag to reorder and a cross to remove,
-the app list below to add (D23).
+"Create a shortcut" (D95), and the app list below to add (D23).
 
 **Search bar.** A trigger: the drawer button, a dayGLANCE / lastGLANCE chip (and lifeGLANCE,
 when its page is there, D88), a magnifier, the

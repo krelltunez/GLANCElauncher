@@ -3,6 +3,8 @@ package app.glance.launcher.prefs
 import android.content.Context
 import android.content.SharedPreferences
 import app.glance.launcher.BuildConfig
+import app.glance.launcher.apps.CreatedShortcut
+import app.glance.launcher.apps.CreatedShortcuts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +34,10 @@ class LauncherPrefs(context: Context) {
     private val _homePins = MutableStateFlow(readList(KEY_HOME_PINS))
     /** Component keys ("package/activity") pinned to Home's middle area, in order. */
     val homePins: StateFlow<List<String>> = _homePins.asStateFlow()
+
+    private val _createdShortcuts = MutableStateFlow(readCreatedShortcuts())
+    /** Shortcuts made in an app's own picker (a Tasker task). Each lives as long as its pin in [homePins]. */
+    val createdShortcuts: StateFlow<List<CreatedShortcut>> = _createdShortcuts.asStateFlow()
 
     private val _dockPins = MutableStateFlow(readList(KEY_DOCK_PINS))
     val dockPins: StateFlow<List<String>> = _dockPins.asStateFlow()
@@ -158,7 +164,23 @@ class LauncherPrefs(context: Context) {
     fun setHomePins(keys: List<String>) {
         writeList(KEY_HOME_PINS, keys)
         _homePins.value = keys
+        val kept = CreatedShortcuts.keepPinned(_createdShortcuts.value, keys)
+        if (kept.size != _createdShortcuts.value.size) setCreatedShortcuts(kept)
     }
+
+    /** Keeps [shortcut] and pins it at the end of Home's row. */
+    fun addCreatedShortcut(shortcut: CreatedShortcut) {
+        setCreatedShortcuts(_createdShortcuts.value + shortcut)
+        addHomePin(shortcut.pinKey)
+    }
+
+    private fun setCreatedShortcuts(shortcuts: List<CreatedShortcut>) {
+        sp.edit().putString(KEY_CREATED_SHORTCUTS, CreatedShortcuts.serialise(shortcuts)).commit()
+        _createdShortcuts.value = shortcuts
+    }
+
+    private fun readCreatedShortcuts(): List<CreatedShortcut> =
+        sp.getString(KEY_CREATED_SHORTCUTS, null)?.let(CreatedShortcuts::parse).orEmpty()
 
     /** Adds a pin at the end of the row unless it is there already (an "Add to Home screen" request). */
     fun addHomePin(key: String) {
@@ -321,6 +343,7 @@ class LauncherPrefs(context: Context) {
         _hiddenApps.value = sp.getStringSet(KEY_HIDDEN, emptySet())!!.toSet()
         _lastGlanceFolded.value = sp.getStringSet(KEY_LASTGLANCE_FOLDED, emptySet())!!.toSet()
         _homePins.value = readList(KEY_HOME_PINS)
+        _createdShortcuts.value = readCreatedShortcuts()
         _dockPins.value = readList(KEY_DOCK_PINS)
         _use24HourClock.value = if (sp.contains(KEY_24H)) sp.getBoolean(KEY_24H, false) else null
         _dockShowsLabels.value = sp.getBoolean(KEY_DOCK_LABELS, true)
@@ -365,6 +388,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_DOCK_RECENTS = "dock_recents"
         const val KEY_HIDDEN = "hidden_apps"
         const val KEY_HOME_PINS = "home_pins"
+        const val KEY_CREATED_SHORTCUTS = "created_shortcuts"
         const val KEY_DOCK_PINS = "dock_pins"
         const val KEY_24H = "use_24h"
         const val KEY_SOLID_WALLPAPER = "solid_wallpaper"

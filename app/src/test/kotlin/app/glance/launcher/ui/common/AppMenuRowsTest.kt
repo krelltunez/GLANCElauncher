@@ -13,6 +13,11 @@ class AppMenuRowsTest {
         )
     }
 
+    @Test fun `an app with a shortcut picker leads with it, its pinned shortcuts do not`() {
+        assertEquals(Row.CREATE_SHORTCUT, AppMenuRows.forPin(shortcut = false, createsShortcuts = true).first())
+        assertFalse(Row.CREATE_SHORTCUT in AppMenuRows.forPin(shortcut = true, createsShortcuts = true))
+    }
+
     @Test fun `a pinned shortcut offers its app and its own removal, never acts on the app's install`() {
         val rows = AppMenuRows.forPin(shortcut = true)
         assertEquals(listOf(Row.OPEN_APP, Row.APP_INFO, Row.REMOVE_FROM_HOME), rows)

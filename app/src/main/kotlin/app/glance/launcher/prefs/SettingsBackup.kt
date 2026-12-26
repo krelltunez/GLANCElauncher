@@ -1,5 +1,6 @@
 package app.glance.launcher.prefs
 
+import app.glance.launcher.apps.CreatedShortcuts
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -29,6 +30,7 @@ object SettingsBackup {
         LauncherPrefs.KEY_DOCK_LABELS to Field(Kind.BOOL),
         LauncherPrefs.KEY_DOCK_PINS to Field(Kind.LIST),
         LauncherPrefs.KEY_HOME_PINS to Field(Kind.LIST),
+        LauncherPrefs.KEY_CREATED_SHORTCUTS to Field(Kind.STRING) { v -> CreatedShortcuts.parse(v) != null },
         LauncherPrefs.KEY_HIDDEN to Field(Kind.SET),
         LauncherPrefs.KEY_24H to Field(Kind.BOOL),
         LauncherPrefs.KEY_SOLID_WALLPAPER to Field(Kind.BOOL),

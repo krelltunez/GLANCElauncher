@@ -16,6 +16,7 @@ class SettingsBackupTest {
         "dock_enabled" to false,
         "use_24h" to true,
         "home_pins" to listOf("com.spotify.music/.MainActivity", "com.dayglance.app/.MainActivity"),
+        "created_shortcuts" to """[{"id":"glance-created:1","label":"Lights","package":"com.tasker","intent":"#Intent;end"}]""",
         "hidden_apps" to setOf("com.example.a/.Main", "com.example.b/.Main"),
         "sched_view" to "tags\twork\nhideCompleted\ttrue",
         "launch_history" to "com.spotify.music/.MainActivity\t12\t1761368400000",
@@ -70,11 +71,11 @@ class SettingsBackupTest {
         val d = ok(
             """{"format":"glance-launcher-settings","version":1,"settings":{
                 "theme_mode":"PURPLE", "dock_enabled":"yes", "home_pins":["a/.A", 3],
-                "hidden_apps":"a/.A", "dial_locked":true, "from_the_future":1
+                "created_shortcuts":"nope", "hidden_apps":"a/.A", "dial_locked":true, "from_the_future":1
             }}""",
         )
         assertEquals(mapOf<String, Any>("dial_locked" to true), d.values)
-        assertEquals(listOf("theme_mode", "dock_enabled", "home_pins", "hidden_apps"), d.skipped)
+        assertEquals(listOf("theme_mode", "dock_enabled", "home_pins", "created_shortcuts", "hidden_apps"), d.skipped)
         assertEquals(null, d.exportedAt)
     }
 

@@ -46,6 +46,8 @@ class AppGraph(context: Context) {
     init {
         // A shortcut unpinned from Home is released to its app as well (Pins.pinChanges).
         scope.launch { prefs.homePins.collect { apps.syncPinnedShortcuts(it) } }
+        // A shortcut made in an app's picker, or brought in by a settings import, joins the list.
+        scope.launch { prefs.createdShortcuts.drop(1).collect { apps.refreshShortcuts() } }
         // The screenshot demo starts from a demo built around today, whenever it is turned on.
         // What history kept ages out on its own, also with the listener not running or history off.
         notificationHistory.prune()

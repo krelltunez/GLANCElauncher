@@ -31,6 +31,7 @@ import app.glance.launcher.data.provider.GlanceApp
 import app.glance.launcher.di.AppGraph
 import app.glance.launcher.ui.common.AppMenu
 import app.glance.launcher.ui.common.SeriesList
+import app.glance.launcher.ui.common.ShortcutPicker
 import app.glance.launcher.ui.common.NotificationDotsProvider
 import app.glance.launcher.ui.dock.Dock
 import app.glance.launcher.ui.drawer.AppDrawer
@@ -109,6 +110,8 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
             // system played its back-to-home animation over Home itself.
             BackHandler {
                 when {
+                    // Over the pinned editor or the drawer, which stay.
+                    controller.shortcutPicker != null -> controller.shortcutPicker = null
                     controller.drawerOpen || controller.settingsOpen || controller.diagnosticsOpen || controller.notificationHistoryOpen || controller.searchActive || controller.pinnedEditorOpen || controller.appMenuFor != null || controller.schedFiltersOpen || controller.seriesOpen != null || controller.quickAdd != null -> controller.closeOverlays()
                     pager.currentPage != PlanningPages.home(apps) -> scope.launch { pager.animateScrollToPage(PlanningPages.home(apps)) }
                 }
@@ -144,6 +147,7 @@ fun LauncherRoot(graph: AppGraph, homePressCount: Int, foregroundCount: Int = 0)
                 if (controller.schedFiltersOpen) SchedFilterSheet(controller, Modifier.fillMaxSize())
                 controller.seriesOpen?.let { SeriesList(controller, it, Modifier.fillMaxSize()) }
                 controller.appMenuFor?.let { pin -> AppMenu(controller, pin, onDismiss = { controller.appMenuFor = null }) }
+                controller.shortcutPicker?.let { pick -> ShortcutPicker(controller, pick.packageName, onDismiss = { controller.shortcutPicker = null }) }
 
                 val toast = controller.toast
                 if (toast != null) {

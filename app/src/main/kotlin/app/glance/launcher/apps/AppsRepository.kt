@@ -2,18 +2,23 @@ package app.glance.launcher.apps
 
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
+import android.graphics.BitmapFactory
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import app.glance.launcher.prefs.LauncherPrefs
@@ -34,6 +39,9 @@ data class AppEntry(
     val key: String get() = "$packageName/$className"
     val component: ComponentName get() = ComponentName(packageName, className)
 }
+
+/** One kind of shortcut [app] lets the user make in a picker of its own ([CreateShortcutActivity]), such as Tasker's "Task Shortcut". */
+data class ShortcutCreator(val app: AppEntry, val className: String, val label: String)
 
 /**
  * Installed apps from [LauncherApps], kept current through its package-change callbacks. Icons are loaded lazily and cached by component key.
@@ -170,7 +178,8 @@ class AppsRepository(private val context: Context, private val prefs: LauncherPr
      * Every enabled shortcut of a launchable app, in the apps' own order: what each app offers on
      * a long-press of its icon (manifest and dynamic), the conversations messaging apps keep for
      * the launcher (cached, Android 11+), and any pinned here. Empty unless GLANCElauncher is the
-     * default home app: only that app may read other apps' shortcuts.
+     * default home app: only that app may read other apps' shortcuts. Those the user made in an
+     * app's picker ([CreatedShortcut]) come last, and are here either way: the launcher keeps them.
      */
     val shortcuts: StateFlow<List<AppShortcut>> = _shortcuts.asStateFlow()
 
@@ -226,6 +235,7 @@ class AppsRepository(private val context: Context, private val prefs: LauncherPr
             // One query can list a shortcut twice (dynamic and pinned): keep the first.
             if (byKey.putIfAbsent(shortcut.key, info) == null) list += shortcut
         }
+        list += CreatedShortcuts.toAppShortcuts(prefs.createdShortcuts.value, appLabels)
         shortcutInfos = byKey
         // A shortcut keeps its id when its icon changes (a contact's new photo): drop the cached
         // ones, which the rows reload as they draw.
@@ -254,6 +264,13 @@ class AppsRepository(private val context: Context, private val prefs: LauncherPr
 
     /** The shortcut's own icon, loaded fresh on each call, as [icon] is and for the same reason. */
     fun shortcutIcon(shortcut: AppShortcut): Drawable? {
+        createdOf(shortcut)?.let { created ->
+            val png = created.iconPng ?: return null
+            return runCatching {
+                val bytes = Base64.decode(png, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { BitmapDrawable(context.resources, it) }
+            }.getOrNull()
+        }
         val info = shortcutInfos[shortcut.key] ?: return null
         return runCatching { launcherApps.getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi) }.getOrNull()
     }
@@ -264,13 +281,63 @@ class AppsRepository(private val context: Context, private val prefs: LauncherPr
      */
     fun launchShortcut(shortcut: AppShortcut) {
         try {
+            val created = createdOf(shortcut)
             val info = shortcutInfos[shortcut.key]
-            if (info != null) launcherApps.startShortcut(info, null, LaunchOptions.iconSplash())
+            if (created != null) startCreated(created)
+            else if (info != null) launcherApps.startShortcut(info, null, LaunchOptions.iconSplash())
             else launcherApps.startShortcut(shortcut.packageName, shortcut.id, null, LaunchOptions.iconSplash(), shortcut.user ?: Process.myUserHandle())
         } catch (e: Exception) {
             _apps.value.firstOrNull { it.packageName == shortcut.packageName }?.let { launch(it) }
             refreshShortcuts()
         }
+    }
+
+    private fun createdOf(shortcut: AppShortcut): CreatedShortcut? =
+        if (CreatedShortcuts.isCreated(shortcut.id)) prefs.createdShortcuts.value.firstOrNull { it.id == shortcut.id } else null
+
+    /**
+     * Starts the intent an app's picker gave. It runs as the launcher, so it may do no more than
+     * the app that made it could: nothing in the launcher itself, no activity behind a permission
+     * that app does not hold, and no access to content passed on.
+     */
+    private fun startCreated(created: CreatedShortcut) {
+        val intent = Intent.parseUri(created.intentUri, 0)
+        intent.selector = null
+        intent.clipData = null
+        intent.removeFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pm = context.packageManager
+        val target = intent.component?.let { pm.getActivityInfo(it, 0) }
+            ?: pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+            ?: throw ActivityNotFoundException()
+        if (target.packageName == context.packageName) throw SecurityException("a shortcut into the launcher")
+        target.permission?.let {
+            if (pm.checkPermission(it, created.packageName) != PackageManager.PERMISSION_GRANTED) throw SecurityException("needs $it")
+        }
+        context.startActivity(intent, LaunchOptions.iconSplash())
+    }
+
+    /**
+     * What the installed apps, or only [packageName], let the user make a shortcut of, by app and
+     * then name. A binder call: off the main thread for all of them.
+     */
+    fun shortcutCreators(packageName: String? = null): List<ShortcutCreator> {
+        val pm = context.packageManager
+        val apps = HashMap<String, AppEntry>()
+        for (a in _apps.value) apps.putIfAbsent(a.packageName, a)
+        return runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT).setPackage(packageName), 0) }.getOrDefault(emptyList())
+            .mapNotNull { found ->
+                val info = found.activityInfo
+                val open = info.permission == null || context.checkSelfPermission(info.permission) == PackageManager.PERMISSION_GRANTED
+                // An app with no launcher activity has nothing to show the shortcut under.
+                val app = apps[info.packageName]?.takeIf { info.exported && open } ?: return@mapNotNull null
+                ShortcutCreator(app, info.name, found.loadLabel(pm).toString().trim().ifEmpty { app.label })
+            }
+            .distinctBy { it.app.packageName to it.className }
+            .sortedWith(compareBy({ it.app.label.lowercase() }, { it.label.lowercase() }))
     }
 
     /** Opens a Home pin: the app, or the shortcut an app asked to put on Home. */

@@ -39,6 +39,10 @@ class LauncherPrefs(context: Context) {
     /** Shortcuts made in an app's own picker (a Tasker task). Each lives as long as its pin in [homePins]. */
     val createdShortcuts: StateFlow<List<CreatedShortcut>> = _createdShortcuts.asStateFlow()
 
+    private val _pinnedShortcutsOpen = MutableStateFlow(sp.getBoolean(KEY_PINNED_SHORTCUTS_OPEN, false))
+    /** The shortcuts section of the pinned row's pop-up is open. */
+    val pinnedShortcutsOpen: StateFlow<Boolean> = _pinnedShortcutsOpen.asStateFlow()
+
     private val _dockPins = MutableStateFlow(readList(KEY_DOCK_PINS))
     val dockPins: StateFlow<List<String>> = _dockPins.asStateFlow()
 
@@ -195,6 +199,11 @@ class LauncherPrefs(context: Context) {
     fun toggleHomePin(componentKey: String) {
         val cur = _homePins.value
         setHomePins(if (componentKey in cur) cur - componentKey else cur + componentKey)
+    }
+
+    fun setPinnedShortcutsOpen(open: Boolean) {
+        sp.edit().putBoolean(KEY_PINNED_SHORTCUTS_OPEN, open).commit()
+        _pinnedShortcutsOpen.value = open
     }
 
     fun setDockPins(keys: List<String>) {
@@ -357,6 +366,7 @@ class LauncherPrefs(context: Context) {
         _lastGlanceFolded.value = sp.getStringSet(KEY_LASTGLANCE_FOLDED, emptySet())!!.toSet()
         _homePins.value = readList(KEY_HOME_PINS)
         _createdShortcuts.value = readCreatedShortcuts()
+        _pinnedShortcutsOpen.value = sp.getBoolean(KEY_PINNED_SHORTCUTS_OPEN, false)
         _dockPins.value = readList(KEY_DOCK_PINS)
         _use24HourClock.value = if (sp.contains(KEY_24H)) sp.getBoolean(KEY_24H, false) else null
         _dockShowsLabels.value = sp.getBoolean(KEY_DOCK_LABELS, true)
@@ -403,6 +413,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_HIDDEN = "hidden_apps"
         const val KEY_HOME_PINS = "home_pins"
         const val KEY_CREATED_SHORTCUTS = "created_shortcuts"
+        const val KEY_PINNED_SHORTCUTS_OPEN = "pinned_shortcuts_open"
         const val KEY_DOCK_PINS = "dock_pins"
         const val KEY_24H = "use_24h"
         const val KEY_SOLID_WALLPAPER = "solid_wallpaper"

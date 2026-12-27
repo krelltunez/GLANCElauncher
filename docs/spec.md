@@ -124,7 +124,8 @@ Inbox count (top left, opens the Inbox), Deadlines in the next seven days (top r
 today's calendar), a Done ring weighed by minutes (bottom left, opens today's dial, D86) and lastGLANCE's Due now
 count (bottom right, opens the Soon filter), the last a launcher-only addition (D17, D19).
 
-**Pinned apps.** One row, showing what fits, with a "+N" button for the rest (D41). Pins can be
+**Pinned apps.** One row, showing what fits, with a "+N" button for the rest (D41),
+where shortcuts have a section of their own that opens and closes (D97). Pins can be
 apps, shortcuts another app asked to add to Home (D48) or shortcuts made in an app's own picker
 (D95). Tap launches; a long press opens the
 app's menu (D53), and a long-press drag upward launches in split screen, like the taskbar. The

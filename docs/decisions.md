@@ -1257,3 +1257,10 @@ entries by number, so the numbers never change. Files and pull requests named "i
     for is stored, and turning it off deletes what was. Turned on again it starts empty. An
     imported settings file with the switch off brings no searches in with it. Suggested apps are
     not affected: they come from the apps opened, not from what was typed.
+
+97. **Shortcuts have a section in the pinned row's pop-up.** Behind "+N", apps come first and the
+    shortcuts sit under a "Shortcuts (3)" heading, closed at first and then as it was last left.
+    Tabs were the other idea: most rows hold many apps and few shortcuts, so one tab would be
+    nearly empty and half the pins always a tap away. With no apps in the pop-up the shortcuts
+    show without a heading. The row on Home and the editor's strip stay one list: its order is the
+    row's order, and split in two it could not put a shortcut between two apps.

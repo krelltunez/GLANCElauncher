@@ -1078,7 +1078,10 @@ private fun PinnedRow(controller: LauncherController, compact: Boolean = false) 
 /** The least room beside each pinned icon; what is left over spreads evenly across the slots. */
 private const val PINNED_MIN_GAP_DP = 16f
 
-/** The pins that did not fit on the row, four to a line, and the editor. */
+/**
+ * The pins that did not fit on the row, four to a line, and the editor. Apps come first; the
+ * shortcuts are under a heading that opens and closes them, and stays as it was left (D97).
+ */
 @Composable
 private fun PinnedOverflow(
     entries: List<app.glance.launcher.apps.Pin>,
@@ -1087,32 +1090,35 @@ private fun PinnedOverflow(
     onEdit: () -> Unit,
 ) {
     val c = GlanceTheme.colors
+    val prefs = controller.graph.prefs
+    val open by prefs.pinnedShortcutsOpen.collectAsState()
+    val (apps, shortcuts) = remember(entries) { entries.partition { it is app.glance.launcher.apps.Pin.App } }
     Column(
         Modifier
             .padding(8.dp)
-            .widthIn(max = 320.dp)
+            // Four tiles across, however few there are, so the pop-up keeps its width as the section opens.
+            .width((OVERFLOW_TILE_DP * OVERFLOW_COLUMNS + 20).dp)
             .background(c.card, RoundedCornerShape(16.dp))
             .border(1.dp, c.border, RoundedCornerShape(16.dp))
             .padding(10.dp),
     ) {
-        for (row in entries.chunked(4)) {
-            Row {
-                for (entry in row) {
-                    Column(
-                        Modifier
-                            .width(72.dp)
-                            .combinedClickable(
-                                onClick = { controller.graph.apps.launch(entry); onLaunched() },
-                                // The pop-up closes first: the menu is a full-screen layer under it.
-                                onLongClick = { onLaunched(); controller.appMenuFor = entry },
-                            )
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        PinIcon(entry, controller.graph.apps, size = 44.dp, notificationDot = true)
-                        Text(entry.label, color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
-                    }
+        OverflowTiles(apps, controller, onLaunched)
+        if (shortcuts.isNotEmpty()) {
+            if (apps.isEmpty()) {
+                // Nothing else to show: closed, the pop-up would be a heading alone.
+                OverflowTiles(shortcuts, controller, onLaunched)
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = if (open) "Hide shortcuts" else "Show shortcuts") { prefs.setPinnedShortcutsOpen(!open) }
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Shortcuts (${shortcuts.size})", color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(if (open) GlanceIcons.ChevronUp else GlanceIcons.ChevronDown, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(16.dp))
                 }
+                if (open) OverflowTiles(shortcuts, controller, onLaunched)
             }
         }
         Row(
@@ -1122,6 +1128,34 @@ private fun PinnedOverflow(
             Icon(Icons.Filled.Edit, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text("Edit pinned apps", color = c.textSecondary, fontSize = 13.sp)
+        }
+    }
+}
+
+private const val OVERFLOW_COLUMNS = 4
+private const val OVERFLOW_TILE_DP = 72
+
+@Composable
+private fun OverflowTiles(pins: List<app.glance.launcher.apps.Pin>, controller: LauncherController, onLaunched: () -> Unit) {
+    val c = GlanceTheme.colors
+    for (row in pins.chunked(OVERFLOW_COLUMNS)) {
+        Row {
+            for (entry in row) androidx.compose.runtime.key(entry.key) {
+                Column(
+                    Modifier
+                        .width(OVERFLOW_TILE_DP.dp)
+                        .combinedClickable(
+                            onClick = { controller.graph.apps.launch(entry); onLaunched() },
+                            // The pop-up closes first: the menu is a full-screen layer under it.
+                            onLongClick = { onLaunched(); controller.appMenuFor = entry },
+                        )
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PinIcon(entry, controller.graph.apps, size = 44.dp, notificationDot = true)
+                    Text(entry.label, color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
+                }
+            }
         }
     }
 }

@@ -39,6 +39,10 @@ class LauncherPrefs(context: Context) {
     /** Shortcuts made in an app's own picker (a Tasker task). Each lives as long as its pin in [homePins]. */
     val createdShortcuts: StateFlow<List<CreatedShortcut>> = _createdShortcuts.asStateFlow()
 
+    private val _pinnedShortcutsOpen = MutableStateFlow(sp.getBoolean(KEY_PINNED_SHORTCUTS_OPEN, false))
+    /** The shortcuts section of the pinned row's pop-up is open. */
+    val pinnedShortcutsOpen: StateFlow<Boolean> = _pinnedShortcutsOpen.asStateFlow()
+
     private val _dockPins = MutableStateFlow(readList(KEY_DOCK_PINS))
     val dockPins: StateFlow<List<String>> = _dockPins.asStateFlow()
 
@@ -64,6 +68,10 @@ class LauncherPrefs(context: Context) {
     private val _recentSearches = MutableStateFlow(readList(KEY_RECENT_SEARCHES))
     /** Queries that led somewhere, newest first, offered when search opens empty. */
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
+
+    private val _saveSearches = MutableStateFlow(sp.getBoolean(KEY_SAVE_SEARCHES, true))
+    /** Whether [recentSearches] is kept at all. Off keeps nothing, and turning it off drops what was kept. */
+    val saveSearches: StateFlow<Boolean> = _saveSearches.asStateFlow()
 
     private val _drawerShowsLabels = MutableStateFlow(sp.getBoolean(KEY_DRAWER_LABELS, true))
     /** App names under the drawer's icons. */
@@ -193,6 +201,11 @@ class LauncherPrefs(context: Context) {
         setHomePins(if (componentKey in cur) cur - componentKey else cur + componentKey)
     }
 
+    fun setPinnedShortcutsOpen(open: Boolean) {
+        sp.edit().putBoolean(KEY_PINNED_SHORTCUTS_OPEN, open).commit()
+        _pinnedShortcutsOpen.value = open
+    }
+
     fun setDockPins(keys: List<String>) {
         writeList(KEY_DOCK_PINS, keys)
         _dockPins.value = keys
@@ -231,7 +244,14 @@ class LauncherPrefs(context: Context) {
         _launchHistory.value = next
     }
 
+    fun setSaveSearches(save: Boolean) {
+        sp.edit().putBoolean(KEY_SAVE_SEARCHES, save).commit()
+        _saveSearches.value = save
+        if (!save) clearRecentSearches()
+    }
+
     fun recordSearch(query: String) {
+        if (!_saveSearches.value) return
         val next = RecentSearches.add(_recentSearches.value, query)
         if (next == _recentSearches.value) return
         writeList(KEY_RECENT_SEARCHES, next)
@@ -329,6 +349,8 @@ class LauncherPrefs(context: Context) {
                 SettingsBackup.Kind.SET -> e.putStringSet(key, (v as Set<*>).filterIsInstance<String>().toSet())
             }
         }
+        // A file may hold both the switch off and searches from before: off means none are kept.
+        if (values[KEY_SAVE_SEARCHES] == false) e.remove(KEY_RECENT_SEARCHES)
         // The colour applied here is this device's bookkeeping: cleared so the wallpaper is applied
         // again from the imported settings (or left alone, as turning the toggle off does).
         e.remove(KEY_WALLPAPER_ARGB)
@@ -344,6 +366,7 @@ class LauncherPrefs(context: Context) {
         _lastGlanceFolded.value = sp.getStringSet(KEY_LASTGLANCE_FOLDED, emptySet())!!.toSet()
         _homePins.value = readList(KEY_HOME_PINS)
         _createdShortcuts.value = readCreatedShortcuts()
+        _pinnedShortcutsOpen.value = sp.getBoolean(KEY_PINNED_SHORTCUTS_OPEN, false)
         _dockPins.value = readList(KEY_DOCK_PINS)
         _use24HourClock.value = if (sp.contains(KEY_24H)) sp.getBoolean(KEY_24H, false) else null
         _dockShowsLabels.value = sp.getBoolean(KEY_DOCK_LABELS, true)
@@ -351,6 +374,7 @@ class LauncherPrefs(context: Context) {
         _dialLocked.value = sp.getBoolean(KEY_DIAL_LOCKED, false)
         _launchHistory.value = LaunchHistory.parse(sp.getString(KEY_LAUNCH_HISTORY, null))
         _recentSearches.value = readList(KEY_RECENT_SEARCHES)
+        _saveSearches.value = sp.getBoolean(KEY_SAVE_SEARCHES, true)
         _drawerShowsLabels.value = sp.getBoolean(KEY_DRAWER_LABELS, true)
         _contactsInSearch.value = sp.getBoolean(KEY_CONTACTS_IN_SEARCH, false)
         _solidWallpaper.value = readSolidWallpaper()
@@ -389,6 +413,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_HIDDEN = "hidden_apps"
         const val KEY_HOME_PINS = "home_pins"
         const val KEY_CREATED_SHORTCUTS = "created_shortcuts"
+        const val KEY_PINNED_SHORTCUTS_OPEN = "pinned_shortcuts_open"
         const val KEY_DOCK_PINS = "dock_pins"
         const val KEY_24H = "use_24h"
         const val KEY_SOLID_WALLPAPER = "solid_wallpaper"
@@ -405,6 +430,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_DOCK_LABELS = "dock_labels"
         const val KEY_LAUNCH_HISTORY = "launch_history"
         const val KEY_RECENT_SEARCHES = "recent_searches"
+        const val KEY_SAVE_SEARCHES = "save_searches"
         const val KEY_DRAWER_LABELS = "drawer_labels"
         const val KEY_CONTACTS_IN_SEARCH = "contacts_in_search"
         const val KEY_DIAL_LOCKED = "dial_locked"

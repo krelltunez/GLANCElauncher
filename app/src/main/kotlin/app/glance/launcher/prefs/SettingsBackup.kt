@@ -30,6 +30,7 @@ object SettingsBackup {
         LauncherPrefs.KEY_DOCK_LABELS to Field(Kind.BOOL),
         LauncherPrefs.KEY_DOCK_PINS to Field(Kind.LIST),
         LauncherPrefs.KEY_HOME_PINS to Field(Kind.LIST),
+        LauncherPrefs.KEY_PINNED_SHORTCUTS_OPEN to Field(Kind.BOOL),
         LauncherPrefs.KEY_CREATED_SHORTCUTS to Field(Kind.STRING) { v -> CreatedShortcuts.parse(v) != null },
         LauncherPrefs.KEY_HIDDEN to Field(Kind.SET),
         LauncherPrefs.KEY_24H to Field(Kind.BOOL),
@@ -46,6 +47,7 @@ object SettingsBackup {
         LauncherPrefs.KEY_DIAL_LOCKED to Field(Kind.BOOL),
         LauncherPrefs.KEY_SCHED_VIEW to Field(Kind.STRING),
         LauncherPrefs.KEY_LAUNCH_HISTORY to Field(Kind.STRING),
+        LauncherPrefs.KEY_SAVE_SEARCHES to Field(Kind.BOOL),
         LauncherPrefs.KEY_RECENT_SEARCHES to Field(Kind.LIST),
         LauncherPrefs.KEY_LASTGLANCE_FOLDED to Field(Kind.SET),
     )

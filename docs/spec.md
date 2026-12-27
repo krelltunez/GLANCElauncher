@@ -124,7 +124,8 @@ Inbox count (top left, opens the Inbox), Deadlines in the next seven days (top r
 today's calendar), a Done ring weighed by minutes (bottom left, opens today's dial, D86) and lastGLANCE's Due now
 count (bottom right, opens the Soon filter), the last a launcher-only addition (D17, D19).
 
-**Pinned apps.** One row, showing what fits, with a "+N" button for the rest (D41). Pins can be
+**Pinned apps.** One row, showing what fits, with a "+N" button for the rest (D41),
+where shortcuts have a section of their own that opens and closes (D97). Pins can be
 apps, shortcuts another app asked to add to Home (D48) or shortcuts made in an app's own picker
 (D95). Tap launches; a long press opens the
 app's menu (D53), and a long-press drag upward launches in split screen, like the taskbar. The
@@ -277,7 +278,7 @@ The search bar searches GLANCE data as well as apps, and doubles as quick captur
   the user turns that on; dayGLANCE tasks, projects and goals; lastGLANCE chores and people;
   arithmetic; and a web search at the end (D49). It opens with one row of suggested apps,
   notification history while it is on, and the recent queries that led somewhere as pills
-  (D41, D83).
+  (D41, D83), unless saving them is off (D96).
 - **Quick capture**: dayGLANCE's natural-language grammar (`quickAddParser.js`: times, ranges,
   dates, durations, the `@ ~ $ % !` sigils) creates a task; recurrence phrases stay in the
   title for the app (D7). The `lg ` prefix or the chip routes to lastGLANCE: a unique chore

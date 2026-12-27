@@ -70,6 +70,7 @@ fun SettingsSheet(controller: LauncherController, modifier: Modifier = Modifier)
     val dockLabels by prefs.dockShowsLabels.collectAsState()
     val drawerLabels by prefs.drawerShowsLabels.collectAsState()
     val contactsInSearch by prefs.contactsInSearch.collectAsState()
+    val saveSearches by prefs.saveSearches.collectAsState()
     val hideStatusBar by prefs.hideStatusBar.collectAsState()
     val demoData by prefs.demoData.collectAsState()
 
@@ -266,6 +267,11 @@ fun SettingsSheet(controller: LauncherController, modifier: Modifier = Modifier)
             Spacer(Modifier.height(20.dp))
 
             SectionLabel("Search")
+            ToggleRow(
+                "Save recent searches",
+                if (saveSearches) "Your last few searches show when search opens. Turning this off deletes them" else "Off: nothing you search for is kept",
+                saveSearches,
+            ) { prefs.setSaveSearches(it) }
             // Re-read whenever the sheet recomposes, so returning from the permission prompt shows it.
             val contactsGranted = app.glance.launcher.system.ContactsSource.hasPermission(context)
             val askContacts = { (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS) }

@@ -46,6 +46,7 @@ object SettingsBackup {
         LauncherPrefs.KEY_DIAL_LOCKED to Field(Kind.BOOL),
         LauncherPrefs.KEY_SCHED_VIEW to Field(Kind.STRING),
         LauncherPrefs.KEY_LAUNCH_HISTORY to Field(Kind.STRING),
+        LauncherPrefs.KEY_SAVE_SEARCHES to Field(Kind.BOOL),
         LauncherPrefs.KEY_RECENT_SEARCHES to Field(Kind.LIST),
         LauncherPrefs.KEY_LASTGLANCE_FOLDED to Field(Kind.SET),
     )

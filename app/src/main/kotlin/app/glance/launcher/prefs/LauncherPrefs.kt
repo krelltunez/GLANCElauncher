@@ -65,6 +65,10 @@ class LauncherPrefs(context: Context) {
     /** Queries that led somewhere, newest first, offered when search opens empty. */
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
 
+    private val _saveSearches = MutableStateFlow(sp.getBoolean(KEY_SAVE_SEARCHES, true))
+    /** Whether [recentSearches] is kept at all. Off keeps nothing, and turning it off drops what was kept. */
+    val saveSearches: StateFlow<Boolean> = _saveSearches.asStateFlow()
+
     private val _drawerShowsLabels = MutableStateFlow(sp.getBoolean(KEY_DRAWER_LABELS, true))
     /** App names under the drawer's icons. */
     val drawerShowsLabels: StateFlow<Boolean> = _drawerShowsLabels.asStateFlow()
@@ -231,7 +235,14 @@ class LauncherPrefs(context: Context) {
         _launchHistory.value = next
     }
 
+    fun setSaveSearches(save: Boolean) {
+        sp.edit().putBoolean(KEY_SAVE_SEARCHES, save).commit()
+        _saveSearches.value = save
+        if (!save) clearRecentSearches()
+    }
+
     fun recordSearch(query: String) {
+        if (!_saveSearches.value) return
         val next = RecentSearches.add(_recentSearches.value, query)
         if (next == _recentSearches.value) return
         writeList(KEY_RECENT_SEARCHES, next)
@@ -329,6 +340,8 @@ class LauncherPrefs(context: Context) {
                 SettingsBackup.Kind.SET -> e.putStringSet(key, (v as Set<*>).filterIsInstance<String>().toSet())
             }
         }
+        // A file may hold both the switch off and searches from before: off means none are kept.
+        if (values[KEY_SAVE_SEARCHES] == false) e.remove(KEY_RECENT_SEARCHES)
         // The colour applied here is this device's bookkeeping: cleared so the wallpaper is applied
         // again from the imported settings (or left alone, as turning the toggle off does).
         e.remove(KEY_WALLPAPER_ARGB)
@@ -351,6 +364,7 @@ class LauncherPrefs(context: Context) {
         _dialLocked.value = sp.getBoolean(KEY_DIAL_LOCKED, false)
         _launchHistory.value = LaunchHistory.parse(sp.getString(KEY_LAUNCH_HISTORY, null))
         _recentSearches.value = readList(KEY_RECENT_SEARCHES)
+        _saveSearches.value = sp.getBoolean(KEY_SAVE_SEARCHES, true)
         _drawerShowsLabels.value = sp.getBoolean(KEY_DRAWER_LABELS, true)
         _contactsInSearch.value = sp.getBoolean(KEY_CONTACTS_IN_SEARCH, false)
         _solidWallpaper.value = readSolidWallpaper()
@@ -405,6 +419,7 @@ class LauncherPrefs(context: Context) {
         const val KEY_DOCK_LABELS = "dock_labels"
         const val KEY_LAUNCH_HISTORY = "launch_history"
         const val KEY_RECENT_SEARCHES = "recent_searches"
+        const val KEY_SAVE_SEARCHES = "save_searches"
         const val KEY_DRAWER_LABELS = "drawer_labels"
         const val KEY_CONTACTS_IN_SEARCH = "contacts_in_search"
         const val KEY_DIAL_LOCKED = "dial_locked"

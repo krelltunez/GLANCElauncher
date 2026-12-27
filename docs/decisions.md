@@ -1234,7 +1234,8 @@ entries by number, so the numbers never change. Files and pull requests named "i
 95. **Shortcuts made in an app's own picker (Tasker).** Decisions 47 and 48 cover the shortcuts
     Android keeps: what an app publishes, and what it asks to pin. Tasker's tasks come by the older
     road, `ACTION_CREATE_SHORTCUT`: the launcher opens the app's picker, the user chooses, and the
-    picker answers. Nothing opened it, so there was no way to put a task on Home.
+    picker answers. Nothing opened it, so a task reached Home only if it was set up inside Tasker
+    first, as one of the app shortcuts it publishes or by asking to pin it.
 
     - "Create a shortcut" is in the pinned editor, listing every app with such a picker
       (`ShortcutPicker`), and leads the long-press menu of an app that has one.
@@ -1250,3 +1251,9 @@ entries by number, so the numbers never change. Files and pull requests named "i
       access to content passed on. An intent kept as text holds only plain extras.
     - One that cannot start opens its app, as in D47. That includes a shortcut that places a call
       directly, as the launcher has no permission to call.
+
+96. **Recent searches can be left unsaved.** Settings → Search → "Save recent searches", on by
+    default. Clearing the pills (D41) still left the next search to be kept. Off, nothing searched
+    for is stored, and turning it off deletes what was. Turned on again it starts empty. An
+    imported settings file with the switch off brings no searches in with it. Suggested apps are
+    not affected: they come from the apps opened, not from what was typed.

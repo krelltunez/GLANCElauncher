@@ -1278,3 +1278,9 @@ entries by number, so the numbers never change. Files and pull requests named "i
       the legend has no share to show.
 
     A dayGLANCE that sends no mark has no busy frames, and nothing changes.
+
+99. **A frame has each day's own hours.** dayGLANCE lets one day's frame be adjusted without the
+    others, and sends a row per day. The parser made one `Frame` of them with the first row's start
+    and end, so an adjusted day was drawn with another day's hours, and its Unblocked and Frames
+    share were wrong with it. `Frame.spansByDate` keeps each day's, beside its free time
+    (`slotsByDate`), and `toDialFrame` reads the day drawn.

@@ -14,6 +14,9 @@ object DialFrames {
     /** Frames shorter than this draw no enclosure, so nothing to tap (`DIAL_FRAME_MIN_MINUTES`). */
     const val MIN_MINUTES = 10
 
+    /** A busy frame's hatch (`DIAL_BUSY_OPACITY`). */
+    const val BUSY_ALPHA = 0.3f
+
     /**
      * The frame the hub speaks for at [nowMin]: the innermost one it is inside, and between two
      * at the same depth the later-starting. Null on another day.
@@ -37,9 +40,10 @@ object DialFrames {
      * Free minutes still ahead in [frame] from [nowMin] (null: from the start of the day). From
      * the frame's own slots when dayGLANCE sent them, as the app's dial reads them. A build that
      * sends none leaves the busy time to [blocks], merged first so overlapping blocks are not
-     * counted twice.
+     * counted twice. A busy frame has none, whatever its slots or blocks.
      */
     fun availableMinutes(frame: DialFrame, blocks: List<Pair<Int, Int>>, nowMin: Int?): Int {
+        if (frame.busy) return 0
         frame.slots?.let { slots -> return slots.sumOf { (s, e) -> max(0, e - max(s, nowMin ?: 0)) } }
         val from = max(frame.startMin, nowMin ?: 0)
         if (frame.endMin <= from) return 0

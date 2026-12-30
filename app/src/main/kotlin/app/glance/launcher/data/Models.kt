@@ -129,6 +129,8 @@ data class Frame(
      * `slots`): what the dial's "available" reads. Null when the build sent none.
      */
     val slotsByDate: Map<LocalDate, List<Pair<Int, Int>>>? = null,
+    /** Time spoken for elsewhere (dayGLANCE's busy frame, `busy`); false from a build that sends none. */
+    val busy: Boolean = false,
 )
 
 /** Settings read from dayGLANCE that shape the dial: the awake window and sun times. */

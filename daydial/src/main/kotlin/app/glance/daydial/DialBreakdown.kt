@@ -29,12 +29,12 @@ data class DialBreakdown(
     val restoreMin: Int,
     /** Null when there is no day window. */
     val sleepMin: Int?,
-    /** Awake time not covered by any block. */
+    /** Awake time not covered by any block or busy frame. */
     val unblockedMin: Int,
     val focusMin: Int,
     val routinesDone: Int,
     val routinesTotal: Int,
-    /** Scheduled block minutes inside top-level frames over the frames' minutes, 0..1; null without frames. */
+    /** Scheduled block minutes inside top-level frames over the frames' minutes, 0..1, busy frames left out; null without any other. */
     val framesFraction: Float?,
     /** Completable blocks (timed and all-day) done over planned. */
     val blocksDone: Int = 0,
@@ -44,7 +44,8 @@ data class DialBreakdown(
 /**
  * Computes the breakdown for one day. Blocks are clipped to the day; carried-in overruns
  * from the previous day are excluded, as in the reference's totals. A skipped event counts
- * nowhere, so its time is unblocked.
+ * nowhere, so its time is unblocked. A busy frame's time is not, and [busyFrames] is the day's
+ * even where the host does not draw its [frames].
  */
 fun computeBreakdown(
     blocks: List<DialBlock>,
@@ -52,6 +53,7 @@ fun computeBreakdown(
     focusSpans: List<FocusSpan> = emptyList(),
     routines: List<DialRoutine> = emptyList(),
     frames: List<DialFrame> = emptyList(),
+    busyFrames: List<DialFrame> = frames.filter { it.busy },
 ): DialBreakdown {
     val timed = blocks.filter { !it.isAllDay && !it.skipped && it.durationMin > 0 }
         .map { Triple(it, it.startMin.coerceIn(0, MINUTES_PER_DAY), min(MINUTES_PER_DAY, it.startMin + it.durationMin)) }
@@ -62,11 +64,13 @@ fun computeBreakdown(
     val sleep = if (sleepSegs.isEmpty()) null else sleepSegs.sumOf { it.second - it.first }
     val awake = Pair(dayWindow?.startMin ?: 0, dayWindow?.stopMin ?: MINUTES_PER_DAY)
     val covered = mergeSpans(timed.map { Pair(it.second, it.third) })
-    val blockedAwake = covered.sumOf { (s, e) -> max(0, min(e, awake.second) - max(s, awake.first)) }
+    val taken = mergeSpans(covered + busyFrames.map { Pair(it.startMin, it.endMin) })
+    val blockedAwake = taken.sumOf { (s, e) -> max(0, min(e, awake.second) - max(s, awake.first)) }
     val unblocked = max(0, (awake.second - awake.first) - blockedAwake)
     val focus = mergeFocusSpans(focusSpans).sumOf { it.endMin - it.startMin }
-    val framesFraction = if (frames.isEmpty()) null else {
-        val top = frames.filterIndexed { i, _ -> frameDepth(frames, i) == 0 }
+    val toFill = frames.filter { !it.busy }
+    val framesFraction = if (toFill.isEmpty()) null else {
+        val top = toFill.filterIndexed { i, _ -> frameDepth(toFill, i) == 0 }
         val frameMin = top.sumOf { it.endMin - it.startMin }
         val inside = top.sumOf { f -> covered.sumOf { (s, e) -> max(0, min(e, f.endMin) - max(s, f.startMin)) } }
         if (frameMin == 0) 0f else (inside.toFloat() / frameMin).coerceIn(0f, 1f)

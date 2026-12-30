@@ -46,6 +46,26 @@ class DialBreakdownTest {
     }
 
     @Test
+    fun `a busy frame is neither unblocked nor time to be filled`() {
+        val window = DayWindow(7 * 60, 23 * 60)
+        val blocks = listOf(DialBlock("a", "Lunch", 12 * 60, 60), DialBlock("b", "Read", 18 * 60, 60))
+        val job = DialFrame("job", "Office", 9 * 60, 17 * 60, busy = true)
+        val evening = DialFrame("e", "Evening", 18 * 60, 20 * 60)
+        val b = computeBreakdown(blocks, window, frames = listOf(job, evening))
+        // 16 awake hours less the job's 8 (lunch is inside it, and counts once) and the hour of reading.
+        assertEquals(7 * 60, b.unblockedMin)
+        assertEquals(0.5f, b.framesFraction)
+        assertEquals(120, b.effortMin)
+        assertNull(computeBreakdown(blocks, window, frames = listOf(job)).framesFraction)
+        // A frame inside the job is one to fill, and is not taken for a nested one.
+        assertEquals(0.5f, computeBreakdown(blocks, window, frames = listOf(job, DialFrame("l", "Lunch", 12 * 60, 14 * 60))).framesFraction)
+        // The frames layer off: nothing drawn, and the job's hours are still taken.
+        val off = computeBreakdown(blocks, window, frames = emptyList(), busyFrames = listOf(job))
+        assertEquals(7 * 60, off.unblockedMin)
+        assertNull(off.framesFraction)
+    }
+
+    @Test
     fun `complication tiers follow the measured dial size`() {
         assertNull(complicationTier(519f))
         assertEquals("sm", complicationTier(520f)?.key)

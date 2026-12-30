@@ -344,7 +344,8 @@ same trigger as the widget snapshot (every data change while the app runs). Its 
 launcher's models, not the widgets': dayGLANCE tasks with id, title, date, start, duration,
 all-day, completed and completed-at, colour, priority, notes, project id, deadline, source and
 energy; the repeating projects' days it draws as one item (`seriesGroups`, D84, which an older
-dayGLANCE does not serve); the tasks missed on their day (`missed`, D94, optional too); goals; projects; routines with completion dates; frames with their weekdays; the day
+dayGLANCE does not serve); the tasks missed on their day (`missed`, D94, optional too); goals; projects; routines with completion dates; frames with their days, free
+time and whether they are busy (`frames[].busy`, D98); the day
 shape (awake window, sun times, 24-hour setting). lastGLANCE: chores with category, cadence,
 last done, icon name and season; people with circle, cadence, last interaction and channel,
 reciprocity and their dates; and, in its meta row, a year of chore completions a day for the

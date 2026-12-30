@@ -206,7 +206,7 @@ fun DayDial(
         val sidePx = with(density) { sideDp.toPx() }
         val scale = sidePx / DialGeometry.BOX
         val compact = maxWidth < maxHeight
-        val description = remember(date, blocks, nowMin) {
+        val description = remember(date, blocks, frames, use24HourClock, nowMin) {
             buildString {
                 append("Day dial for ")
                 append(date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", locale)))
@@ -214,6 +214,7 @@ fun DayDial(
                 append(blocks.count { !it.isAllDay })
                 append(" blocks")
                 for ((word, some) in blocks.filter { it.skipped && !it.isAllDay }.groupBy { it.skippedWord }) append(", ${some.size} $word")
+                for (f in frames) if (f.busy) append(". ${f.name}, ${rangeText(f.startMin, f.endMin, use24HourClock)}, busy")
             }
         }
 
@@ -335,6 +336,7 @@ fun DayDial(
             for ((a, b) in sleepSegments(dayWindow)) drawSleep(cx, cy, s, a.toFloat(), b.toFloat(), nowMin, dayIsPast)
             if (sun != null) drawSunMarks(cx, cy, s, sun)
             if (alarm != null) drawAlarmMark(cx, cy, s, alarm, alarmLabel, use24HourClock, textMeasurer, typography.sans)
+            drawBusyFrames(cx, cy, s, frames)
             drawBlocks(cx, cy, s, drawn, nowMin, dayIsPast, isToday, selectedBlockId, dragState?.block?.id)
             drawFocusRail(cx, cy, s, mergeFocusSpans(focusSpans))
             drawFrames(cx, cy, s, frames, selectedFrameId)
@@ -755,9 +757,8 @@ private fun DrawScope.drawAlarmClock(gx: Float, gy: Float, s: Float, color: Colo
     drawLine(color, Offset(gx + 5.6f * k, gy + 6.7f * k), Offset(gx + 8f * k, gy + 9f * k), stroke, StrokeCap.Round, alpha = alpha)
 }
 
-/** A skipped event's stripes, as the reference's `#dial-skipped`: 8 of every 16 box units at 45 degrees, in the face's own colour. */
-private fun skippedStripes(s: Float): Brush {
-    val stripe = DialColors.Face.copy(alpha = 0.75f)
+/** Stripes as the reference's `#dial-skipped`: 8 of every 16 box units at 45 degrees, in [stripe]. */
+private fun stripeBrush(stripe: Color, s: Float): Brush {
     val clear = stripe.copy(alpha = 0f)
     val step = 16f * s / sqrt(2f)
     return Brush.linearGradient(
@@ -770,7 +771,8 @@ private fun DrawScope.drawBlocks(
     cx: Float, cy: Float, s: Float, blocks: List<DayBlock>, nowMin: Int?, dayIsPast: Boolean,
     viewingToday: Boolean, selectedId: String?, draggingId: String?,
 ) {
-    val stripes = skippedStripes(s)
+    // A skipped event's stripes are in the face's own colour.
+    val stripes = stripeBrush(DialColors.Face.copy(alpha = 0.75f), s)
     for (b in blocks.sortedBy { it.lane }) {
         val (a, e) = DialGeometry.padSpan(
             b.startMin.toFloat(), b.endMin.toFloat(),
@@ -820,6 +822,19 @@ private fun DrawScope.drawFocusRail(cx: Float, cy: Float, s: Float, spans: List<
             sectorPath(cx, cy, DialGeometry.R_FOCUS_INNER * s, DialGeometry.R_FOCUS_OUTER * s, sp.startMin.toFloat(), sp.endMin.toFloat()),
             DialColors.Ink, alpha = 0.42f,
         )
+    }
+}
+
+/**
+ * A busy frame's time is taken: hatched across its enclosure in the outline's colour, as the
+ * reference's `BusyHatch`. Under the blocks, so a task put there reads over it.
+ */
+private fun DrawScope.drawBusyFrames(cx: Float, cy: Float, s: Float, frames: List<DialFrame>) {
+    for ((i, f) in frames.withIndex()) {
+        if (!f.busy || f.endMin - f.startMin < DialFrames.MIN_MINUTES) continue
+        val (inner, outer) = DialFrames.radii(frameDepth(frames, i), s)
+        val color = DialGeometry.muteFrameColor(f.color).copy(alpha = DialFrames.BUSY_ALPHA)
+        drawPath(sectorPath(cx, cy, inner * s, outer * s, f.startMin.toFloat(), f.endMin.toFloat()), stripeBrush(color, s))
     }
 }
 
@@ -1053,6 +1068,7 @@ internal fun DialHub(
                 val f = currentFrame
                 FrameReadoutTitle(f.color, f.name, typography, dialDp.value)
                 ReadoutLine(rangeText(f.startMin, f.endMin, use24HourClock), typography, dialDp.value)
+                if (f.busy) ReadoutLine("busy", typography, dialDp.value)
                 // Today only: another day's free time is not "still available".
                 val available = if (nowMin == null) 0 else DialFrames.availableMinutes(f, blocks.filter { !it.block.skipped }.map { it.startMin to it.endMin }, nowMin)
                 if (available > 0) {

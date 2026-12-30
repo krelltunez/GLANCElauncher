@@ -49,6 +49,14 @@ class DialFramesTest {
     }
 
     @Test
+    fun `a busy frame has nothing available, and the hub still names it`() {
+        val busy = work.copy(busy = true)
+        assertEquals(0, DialFrames.availableMinutes(busy, emptyList(), 10 * 60))
+        assertEquals(0, DialFrames.availableMinutes(busy.copy(slots = listOf(10 * 60 to 12 * 60)), emptyList(), null))
+        assertEquals("work", DialFrames.current(listOf(busy), 10 * 60)?.id)
+    }
+
+    @Test
     fun `a tap finds a frame on its outline, not inside it`() {
         val scale = 0.4f
         val (inner, outer) = DialFrames.radii(0, scale)

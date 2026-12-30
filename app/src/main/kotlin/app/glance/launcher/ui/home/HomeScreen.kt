@@ -177,10 +177,15 @@ fun HomeScreen(controller: LauncherController, modifier: Modifier = Modifier) {
                 app.glance.daydial.DialBlock(t.id, "${t.cleanTitle} · $label", 0, 0, app.glance.launcher.ui.theme.hexColor(t.colorHex), t.completed, t.completable, isAllDay = true)
             }
     }
-    val dialFrames = remember(frames, date, layers) { if (!layers.frames) emptyList() else frames.filter { it.appliesTo(date) }.map { it.toDialFrame(date) } }
+    val dayFrames = remember(frames, date) { frames.filter { it.appliesTo(date) }.map { it.toDialFrame(date) } }
+    val dialFrames = if (layers.frames) dayFrames else emptyList()
     val dialRoutines = remember(routines, date, layers) { if (!layers.routines) emptyList() else routines.map { it.toDialRoutine(date) } }
-    val breakdown = remember(dayBlocks, shape, dialRoutines, dialFrames) {
-        computeBreakdown(dayBlocks, DayWindow(shape.dayStartMin, shape.dayStopMin), routines = dialRoutines, frames = dialFrames)
+    val breakdown = remember(dayBlocks, shape, dialRoutines, dayFrames, dialFrames) {
+        // Busy hours are not unblocked with the frames layer off either, as in the app's dial.
+        computeBreakdown(
+            dayBlocks, DayWindow(shape.dayStartMin, shape.dayStopMin), routines = dialRoutines,
+            frames = dialFrames, busyFrames = dayFrames.filter { it.busy },
+        )
     }
     val nowInstant = remember(nowMin) { Instant.now() }
     val lastGlance = remember(chores, people, nowInstant) { lastGlanceStats(chores, people, nowInstant) }

@@ -299,7 +299,7 @@ fun Task.toDialBlock(): DialBlock? {
 
 /** The frame on [date], with that day's free time when dayGLANCE sent it. */
 fun Frame.toDialFrame(date: java.time.LocalDate): DialFrame =
-    DialFrame(id, name, startMin, endMin, hexColor(colorHex), slots = slotsByDate?.get(date))
+    DialFrame(id, name, startMin, endMin, hexColor(colorHex), slots = slotsByDate?.get(date), busy = busy)
 
 fun Routine.toDialRoutine(date: LocalDate): DialRoutine = DialRoutine(id, name, startMin, endMin, completed = date in completedDates)
 

@@ -259,7 +259,7 @@ object SnapshotParser {
             val entry = byTemplate.getOrPut(frameId) {
                 val start = hhmm(o.str("start")) ?: 0
                 val end = hhmm(o.str("end")) ?: start
-                Frame(frameId, o.str("name") ?: "", start, end, o.str("colorHex") ?: "#c8c8d2") to LinkedHashSet()
+                Frame(frameId, o.str("name") ?: "", start, end, o.str("colorHex") ?: "#c8c8d2", busy = o.optBoolean("busy", false)) to LinkedHashSet()
             }
             entry.second.add(date)
             // The day's free time, when the build sends it; an unreadable span is skipped.

@@ -63,6 +63,11 @@ data class DialFrame(
      * which the hub says how much is still available. Null when the build sent none.
      */
     val slots: List<Pair<Int, Int>>? = null,
+    /**
+     * Time spoken for elsewhere, like a job whose tasks are not kept in dayGLANCE: hatched, with
+     * nothing available in it, and neither unblocked nor time there to be filled.
+     */
+    val busy: Boolean = false,
 )
 
 /** A routine: a teal bar in the band outside the ring, inside the tick field. */

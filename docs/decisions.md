@@ -1264,3 +1264,17 @@ entries by number, so the numbers never change. Files and pull requests named "i
     nearly empty and half the pins always a tap away. With no apps in the pop-up the shortcuts
     show without a heading. The row on Home and the editor's strip stay one list: its order is the
     row's order, and split in two it could not put a shortcut between two apps.
+
+98. **A busy frame is time taken.** dayGLANCE can mark a frame as busy, time spoken for elsewhere
+    like a job whose tasks are not kept in it, and since its #2685 sends `busy: true` on such a
+    `frames` row. Read as any other frame it was an outline with nothing available, and its hours
+    counted as Unblocked. The rule is dayGLANCE's.
+
+    - On the ring it is hatched across its enclosure, in the outline's colour and under the blocks,
+      so a task the user put there reads over it.
+    - The hub says "busy" where another frame's free time stands, today or not.
+    - Its hours are not Unblocked, also with dayGLANCE's frames layer off, when it is not drawn.
+    - The Frames share leaves it out: it is not there to be filled. With no other frame that day
+      the legend has no share to show.
+
+    A dayGLANCE that sends no mark has no busy frames, and nothing changes.

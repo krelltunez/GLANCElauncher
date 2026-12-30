@@ -2,6 +2,7 @@ package app.glance.launcher.data.provider
 
 import app.glance.launcher.data.GoalStatus
 import app.glance.launcher.data.TaskSource
+import app.glance.launcher.ui.toDialFrame
 import java.time.Instant
 import java.time.LocalDate
 import java.time.MonthDay
@@ -97,6 +98,16 @@ class SnapshotParserTest {
             row("e3", "calendar", ""), row("t1", "dayglance", ",\"skipped\":true"),
         )
         assertEquals(listOf(true, false, false, false), SnapshotParser.dayGlance(mapOf("tasks" to rows), today).tasks.map { it.skipped })
+    }
+
+    @Test
+    fun `a busy frame is read as one, and one without the mark is not`() {
+        val frames = SnapshotParser.dayGlance(mapOf("frames" to listOf(
+            """{"id":"f1:2026-10-19","frameId":"f1","date":"2026-10-19","start":"09:00","end":"17:00","name":"Office","busy":true,"slots":[]}""",
+            """{"id":"f2:2026-10-19","frameId":"f2","date":"2026-10-19","start":"18:00","end":"21:30","name":"Evening","slots":[]}""",
+        )), today).frames
+        assertEquals(listOf(true, false), frames.map { it.busy })
+        assertEquals(listOf(true, false), frames.map { it.toDialFrame(today).busy })
     }
 
     @Test

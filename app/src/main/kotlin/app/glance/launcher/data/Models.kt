@@ -129,6 +129,11 @@ data class Frame(
      * `slots`): what the dial's "available" reads. Null when the build sent none.
      */
     val slotsByDate: Map<LocalDate, List<Pair<Int, Int>>>? = null,
+    /**
+     * Its start and end on each day: one day's hours can be adjusted alone. A day not in it has
+     * [startMin] and [endMin], as every day of the demo data does.
+     */
+    val spansByDate: Map<LocalDate, Pair<Int, Int>> = emptyMap(),
     /** Time spoken for elsewhere (dayGLANCE's busy frame, `busy`); false from a build that sends none. */
     val busy: Boolean = false,
 )

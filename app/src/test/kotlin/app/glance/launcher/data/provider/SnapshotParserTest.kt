@@ -111,6 +111,20 @@ class SnapshotParserTest {
     }
 
     @Test
+    fun `a frame adjusted on one day has its own hours there`() {
+        val tomorrow = today.plusDays(1)
+        val frame = SnapshotParser.dayGlance(mapOf("frames" to listOf(
+            """{"id":"f1:2026-10-19","frameId":"f1","date":"2026-10-19","start":"09:00","end":"17:00","name":"Office","busy":true,"slots":[]}""",
+            """{"id":"f1:2026-10-20","frameId":"f1","date":"2026-10-20","start":"10:00","end":"13:00","name":"Office","busy":true,"slots":[]}""",
+        )), today).frames.single()
+        assertEquals(setOf(today, tomorrow), frame.dates)
+        val hours = listOf(today, tomorrow).map { d -> frame.toDialFrame(d).let { it.startMin to it.endMin } }
+        assertEquals(listOf(9 * 60 to 17 * 60, 10 * 60 to 13 * 60), hours)
+        // A frame with no hours per day, as the demo data's, has its own on every day.
+        assertEquals(9 * 60 to 17 * 60, frame.copy(spansByDate = emptyMap()).toDialFrame(tomorrow).let { it.startMin to it.endMin })
+    }
+
+    @Test
     fun `goals, projects, routines, frames and the day shape map across`() {
         val s = SnapshotParser.dayGlance(dayRows, today)
         assertEquals(LocalDate.of(2027, 1, 10), s.goals.single().targetDate)

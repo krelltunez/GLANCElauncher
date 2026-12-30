@@ -249,19 +249,21 @@ object SnapshotParser {
         return Routine(id, o.str("name") ?: "", start, end, if (o.optBoolean("completed", false)) setOf(today) else emptySet())
     }
 
-    /** The provider lists one instance per day; the launcher's Frame is one per template with the exact days it applies to. */
+    /** The provider lists one instance per day; the launcher's Frame is one per template, with the exact days it applies to and its hours on each. */
     private fun frames(instances: List<JSONObject>): List<Frame> {
         val byTemplate = LinkedHashMap<String, Pair<Frame, MutableSet<LocalDate>>>()
         val slots = HashMap<String, MutableMap<LocalDate, List<Pair<Int, Int>>>>()
+        val hours = HashMap<String, MutableMap<LocalDate, Pair<Int, Int>>>()
         for (o in instances) {
             val frameId = o.str("frameId") ?: o.str("id")?.substringBefore(':') ?: continue
             val date = date(o.str("date")) ?: continue
+            val start = hhmm(o.str("start")) ?: 0
+            val end = hhmm(o.str("end")) ?: start
             val entry = byTemplate.getOrPut(frameId) {
-                val start = hhmm(o.str("start")) ?: 0
-                val end = hhmm(o.str("end")) ?: start
                 Frame(frameId, o.str("name") ?: "", start, end, o.str("colorHex") ?: "#c8c8d2", busy = o.optBoolean("busy", false)) to LinkedHashSet()
             }
             entry.second.add(date)
+            hours.getOrPut(frameId) { HashMap() }[date] = start to end
             // The day's free time, when the build sends it; an unreadable span is skipped.
             val spans = o.optJSONArray("slots") ?: continue
             slots.getOrPut(frameId) { HashMap() }[date] = (0 until spans.length()).mapNotNull { i ->
@@ -271,7 +273,7 @@ object SnapshotParser {
                 if (e > s) s to e else null
             }
         }
-        return byTemplate.map { (id, entry) -> entry.first.copy(dates = entry.second, slotsByDate = slots[id]) }
+        return byTemplate.map { (id, entry) -> entry.first.copy(dates = entry.second, slotsByDate = slots[id], spansByDate = hours[id].orEmpty()) }
     }
 
     private fun dayShape(o: JSONObject): DayShape = DayShape(

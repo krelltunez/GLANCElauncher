@@ -564,7 +564,7 @@ private fun ResultRow(result: SearchResult, controller: LauncherController, onCl
             is SearchResult.GoalHit -> { Glyph(GlanceIcons.Target, hexColor(result.goal.colorHex)); RowText(result.goal.title, "Goal") }
             is SearchResult.ChoreHit -> {
                 val ch = result.chore
-                val ratio = Cadence.ratio(Cadence.elapsedDays(ch.lastDoneAt, now), ch.targetCadenceDays)
+                val ratio = Cadence.choreRatio(ch, now)
                 Dot(Color(Cadence.colorArgb(ratio)))
                 RowText(ch.name, "${ch.category} · ${Cadence.formatElapsed(ch.lastDoneAt, now)}")
             }

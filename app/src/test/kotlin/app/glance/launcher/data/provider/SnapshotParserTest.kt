@@ -225,6 +225,29 @@ class SnapshotParserTest {
     }
 
     @Test
+    fun `planned dates and snoozes map across, a day or a moment`() {
+        val rows = mapOf(
+            "chores" to listOf(
+                """{"id":"day","name":"day","category":"","plannedAt":"2026-10-25","plannedSetAt":"2026-10-19T12:00:00.000Z","snoozedUntil":null}""",
+                """{"id":"moment","name":"moment","category":"","plannedAt":"2026-10-25T15:00:00.000Z"}""",
+                """{"id":"snoozed","name":"snoozed","category":"","targetCadenceDays":7,"snoozedUntil":"2026-10-26T15:00:00.000Z","snoozedAt":"2026-10-19T12:00:00.000Z"}""",
+                """{"id":"old","name":"old","category":""}""",
+                """{"id":"bad","name":"bad","category":"","plannedAt":"2026-13-45"}""",
+            ),
+        )
+        val s = SnapshotParser.lastGlance(rows, today).chores.associateBy { it.id }
+        assertEquals(LocalDate.of(2026, 10, 25), s.getValue("day").plannedDay)
+        assertNull(s.getValue("day").plannedAt)
+        assertEquals(Instant.parse("2026-10-19T12:00:00Z"), s.getValue("day").plannedSetAt)
+        assertNull(s.getValue("day").snoozedUntil)
+        assertNull(s.getValue("moment").plannedDay)
+        assertEquals(Instant.parse("2026-10-25T15:00:00Z"), s.getValue("moment").plannedAt)
+        assertEquals(Instant.parse("2026-10-26T15:00:00Z"), s.getValue("snoozed").snoozedUntil)
+        assertEquals(Instant.parse("2026-10-19T12:00:00Z"), s.getValue("snoozed").snoozedAt)
+        for (id in listOf("old", "bad")) assertNull(app.glance.launcher.data.Cadence.dueWindow(s.getValue(id)))
+    }
+
+    @Test
     fun `chores and people map across, with the soonest date as the special one`() {
         val rows = mapOf(
             "meta" to listOf("""{"version":1,"updatedAt":1760000000000,"today":"2026-10-19","handledWrites":[{"clientId":"w-c","action":"create","entityId":"c2"}]}"""),

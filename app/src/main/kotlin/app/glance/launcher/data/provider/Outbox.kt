@@ -102,7 +102,7 @@ object Outbox {
         var out = chores
         for (e in entries) {
             when (val p = e.patch) {
-                is Patch.LogChore -> out = out.map { if (it.id == p.choreId && (it.lastDoneAt == null || it.lastDoneAt < p.at)) it.copy(lastDoneAt = p.at) else it }
+                is Patch.LogChore -> out = out.map { if (it.id == p.choreId && (it.lastDoneAt == null || it.lastDoneAt < p.at)) it.doneAt(p.at) else it }
                 is Patch.AddChore -> if (out.none { it.id == p.chore.id }) out = out + p.chore
                 else -> {}
             }

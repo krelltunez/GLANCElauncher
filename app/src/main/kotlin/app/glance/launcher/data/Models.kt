@@ -191,6 +191,7 @@ enum class CadenceState { NONE, FINE, DUE_SOON, OVERDUE }
 /**
  * A lastGLANCE chore. [elapsedDays] is derived from [lastDoneAt]; the state follows the
  * lastGLANCE rules: ratio = elapsed / cadence, fine below 0.75, due soon at 0.75, overdue at 1.
+ * A planned date or a snooze says when it is due in place of the cadence ([dueWindow]).
  */
 data class Chore(
     val id: String,
@@ -208,7 +209,22 @@ data class Chore(
      */
     val seasonalStart: java.time.MonthDay? = null,
     val seasonalEnd: java.time.MonthDay? = null,
+    /**
+     * lastGLANCE's planned date, the one-time due date of a chore without a cadence: a whole day
+     * ([plannedDay]) or a moment ([plannedAt]), never both, and when it was set. lastGLANCE sends
+     * null once the chore was done since, and one that predates planning sends none (D100).
+     */
+    val plannedDay: LocalDate? = null,
+    val plannedAt: Instant? = null,
+    val plannedSetAt: Instant? = null,
+    /** When a snoozed chore with a cadence comes due instead, and when it was snoozed; null when it is not. */
+    val snoozedUntil: Instant? = null,
+    val snoozedAt: Instant? = null,
 ) {
+    /** Done at [at], which ends a plan or a snooze, as logging it in lastGLANCE does. */
+    fun doneAt(at: Instant): Chore =
+        copy(lastDoneAt = at, plannedDay = null, plannedAt = null, plannedSetAt = null, snoozedUntil = null, snoozedAt = null)
+
     /** lastGLANCE's `isInSeasonalWindow`: both ends count, and half a window is no window. */
     fun inSeason(today: LocalDate): Boolean {
         val start = seasonalStart ?: return true
@@ -245,8 +261,50 @@ data class Person(
     }
 }
 
+/**
+ * lastGLANCE's due window (`utils/choreDue.ts`): from when a plan or a snooze was set to when the
+ * chore is [due]. [day] is the calendar day it is due, and [redAfterDays] how late it is fully red.
+ */
+data class DueWindow(val from: Instant, val due: Instant, val day: LocalDate, val redAfterDays: Int)
+
 object Cadence {
     const val ATTENTION_RATIO = 0.75
+
+    /** A plan has no cadence to be late by, so it is fully red after a week. */
+    private const val PLAN_RED_AFTER_DAYS = 7
+
+    /**
+     * The planned date or snooze [chore] goes by, or null when its cadence alone says when it is
+     * due. An all-day plan is overdue once its day is over. With no moment it was set (a
+     * lastGLANCE that does not send it) the window has no length: fine until the due day.
+     */
+    fun dueWindow(chore: Chore, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): DueWindow? {
+        val cadence = chore.targetCadenceDays?.takeIf { it > 0 }
+        if (cadence != null) {
+            val until = chore.snoozedUntil ?: return null
+            return DueWindow(chore.snoozedAt ?: until, until, until.atZone(zone).toLocalDate(), cadence)
+        }
+        val due = chore.plannedDay?.plusDays(1)?.atStartOfDay(zone)?.toInstant() ?: chore.plannedAt ?: return null
+        val day = chore.plannedDay ?: due.atZone(zone).toLocalDate()
+        return DueWindow(chore.plannedSetAt ?: due, due, day, PLAN_RED_AFTER_DAYS)
+    }
+
+    /**
+     * lastGLANCE's `windowRatio`: 0 to 1 across the window, 1 when due and 2 when fully red. The
+     * due day itself is always due soon, however short the window, and nothing is due early.
+     */
+    fun windowRatio(w: DueWindow, now: Instant, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Double {
+        fun millis(a: Instant, b: Instant) = (b.toEpochMilli() - a.toEpochMilli()).toDouble()
+        if (now >= w.due) return 1 + millis(w.due, now) / 86_400_000.0 / w.redAfterDays
+        val floor = if (now.atZone(zone).toLocalDate() == w.day) ATTENTION_RATIO else 0.0
+        val through = if (w.due > w.from) millis(w.from, now) / millis(w.from, w.due) else 0.0
+        return maxOf(floor, through).coerceAtMost(0.99)
+    }
+
+    /** Where a chore stands, by its plan or snooze when it has one and else its cadence; null when neither says when it is due. */
+    fun choreRatio(chore: Chore, now: Instant, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Double? =
+        dueWindow(chore, zone)?.let { windowRatio(it, now, zone) }
+            ?: ratio(elapsedDays(chore.lastDoneAt, now), chore.targetCadenceDays)
 
     fun elapsedDays(last: Instant?, now: Instant): Double? {
         if (last == null) return null
@@ -277,10 +335,10 @@ object Cadence {
 
     /**
      * lastGLANCE's Pinned row (`collectPinned`): the pinned chores, most overdue first by
-     * [ratio], chores without one (no cadence, or never done) last, ties by name.
+     * [choreRatio], chores without one (nothing says when they are due) last, ties by name.
      */
     fun pinned(chores: List<Chore>, now: Instant): List<Chore> {
-        val ratios = chores.filter { it.pinned }.map { it to ratio(elapsedDays(it.lastDoneAt, now), it.targetCadenceDays) }
+        val ratios = chores.filter { it.pinned }.map { it to choreRatio(it, now) }
         return ratios.sortedWith(
             compareBy<Pair<Chore, Double?>> { it.second == null }
                 .thenByDescending { it.second ?: 0.0 }
@@ -340,13 +398,21 @@ object Cadence {
         val elapsed = elapsedDays(last, now)
         if (last == null || elapsed == null || cadenceDays == null) return null
         if (elapsed >= cadenceDays) return "due now"
-        val dueDate = last.atZone(zone).toLocalDate().plusDays(cadenceDays.toLong())
-        return when (val daysUntil = java.time.temporal.ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), dueDate)) {
+        return dayLabel(last.atZone(zone).toLocalDate().plusDays(cadenceDays.toLong()), now, zone)
+    }
+
+    /** [formatNextDue] for a chore, by its plan or snooze when it has one. */
+    fun formatNextDue(chore: Chore, now: Instant, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? {
+        val w = dueWindow(chore, zone) ?: return formatNextDue(chore.lastDoneAt, chore.targetCadenceDays, now, zone)
+        return if (now >= w.due) "due now" else dayLabel(w.day, now, zone)
+    }
+
+    private fun dayLabel(day: LocalDate, now: Instant, zone: java.time.ZoneId): String =
+        when (val daysUntil = java.time.temporal.ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), day)) {
             0L -> "today"
             1L -> "tomorrow"
             else -> "in ${daysUntil}d"
         }
-    }
 }
 
 // endregion

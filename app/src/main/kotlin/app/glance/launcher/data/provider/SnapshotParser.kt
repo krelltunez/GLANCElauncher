@@ -321,6 +321,9 @@ object SnapshotParser {
 
     private fun chore(o: JSONObject): Chore? {
         val id = o.str("id") ?: return null
+        // "YYYY-MM-DD" for all day, else a moment.
+        val planned = o.str("plannedAt")
+        val plannedDay = planned?.takeIf { it.length == 10 }?.let { date(it) }
         return Chore(
             id = id,
             name = o.str("name") ?: "",
@@ -331,6 +334,11 @@ object SnapshotParser {
             pinned = o.optBoolean("pinned", false),
             seasonalStart = monthDay(o.str("seasonalStart")),
             seasonalEnd = monthDay(o.str("seasonalEnd")),
+            plannedDay = plannedDay,
+            plannedAt = if (plannedDay == null) instant(planned) else null,
+            plannedSetAt = instant(o.str("plannedSetAt")),
+            snoozedUntil = instant(o.str("snoozedUntil")),
+            snoozedAt = instant(o.str("snoozedAt")),
         )
     }
 

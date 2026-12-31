@@ -148,7 +148,7 @@ class FakeRepository(
 
     override suspend fun logChoreDone(choreId: String) {
         val now = clock.instant()
-        _chores.update { list -> list.map { if (it.id == choreId) it.copy(lastDoneAt = now) else it } }
+        _chores.update { list -> list.map { if (it.id == choreId) it.doneAt(now) else it } }
         val day = LocalDate.now(clock)
         _choreActivity.update { it + (day to (it[day] ?: 0) + 1) }
     }

@@ -1284,3 +1284,15 @@ entries by number, so the numbers never change. Files and pull requests named "i
     and end, so an adjusted day was drawn with another day's hours, and its Unblocked and Frames
     share were wrong with it. `Frame.spansByDate` keeps each day's, beside its free time
     (`slotsByDate`), and `toDialFrame` reads the day drawn.
+
+100. **A chore's planned date and snooze.** lastGLANCE lets a chore without a cadence be given a
+    one-time due date, and one with a cadence be put off with "Not now", and sends `plannedAt` and
+    `snoozedUntil`. Read by the cadence alone, a snoozed chore was still "due now" here and a planned
+    one never due. The rule is lastGLANCE's (`utils/choreDue.ts`), in `Cadence.choreRatio`.
+
+    - Either one takes the cadence's place everywhere a chore's state shows: the counts, the lists,
+      Pinned, search and the colours.
+    - Its colour runs from when it was set (`plannedSetAt`, `snoozedAt`) to when it is due. A
+      lastGLANCE that does not send that moment gives a chore that is fine until its due day.
+    - Done here ends both at once, as it does in the app.
+    - Setting them stays in lastGLANCE: a tap on the chore opens its details, where both are.

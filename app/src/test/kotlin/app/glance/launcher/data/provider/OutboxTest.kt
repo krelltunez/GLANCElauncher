@@ -66,6 +66,9 @@ class OutboxTest {
         ))
         assertEquals(now, chores[0].lastDoneAt)
         assertEquals("w-c", chores[1].id)
+        // Done here, a snoozed chore is not snoozed any more, before lastGLANCE has answered.
+        val snoozed = Chore("c1", "Vacuum", "Kitchen", 7, now.minus(Duration.ofDays(9)), snoozedUntil = now.plus(Duration.ofDays(3)), snoozedAt = now.minusSeconds(60))
+        assertNull(Outbox.applyToChores(listOf(snoozed), listOf(entry(Patch.LogChore("c1", now), GlanceApp.LASTGLANCE)))[0].snoozedUntil)
         // A snapshot that already moved past the optimistic stamp wins.
         val later = Outbox.applyToChores(listOf(Chore("c1", "Vacuum", "Kitchen", 7, now.plusSeconds(60))), listOf(entry(Patch.LogChore("c1", now), GlanceApp.LASTGLANCE)))
         assertEquals(now.plusSeconds(60), later[0].lastDoneAt)

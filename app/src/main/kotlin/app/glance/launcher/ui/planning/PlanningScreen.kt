@@ -276,7 +276,7 @@ private fun ChoreCategories(controller: LauncherController, chores: List<Chore>)
     Spacer(Modifier.height(16.dp))
     for ((category, list) in groups) {
         val key = LastGlanceLists.choresKey(category)
-        val ratios = list.associateWith { Cadence.ratio(Cadence.elapsedDays(it.lastDoneAt, now), it.targetCadenceDays) }
+        val ratios = list.associateWith { Cadence.choreRatio(it, now) }
         val worst = ratios.values.filterNotNull().maxOrNull()
         val pressing = worst != null && Cadence.state(worst).let { it == CadenceState.OVERDUE || it == CadenceState.DUE_SOON }
         FoldHeader(category.ifEmpty { "No category" }, list.size, key in folded, if (pressing) Color(Cadence.colorArgb(worst)) else null) {
@@ -709,7 +709,7 @@ private fun ChoresSection(controller: LauncherController, chores: List<Chore>) {
     val now = remember(chores, nowMin, controller.today) { Instant.now() }
     data class Scored(val chore: Chore, val ratio: Double?, val state: CadenceState)
     val scored = chores.map { ch ->
-        val ratio = Cadence.ratio(Cadence.elapsedDays(ch.lastDoneAt, now), ch.targetCadenceDays)
+        val ratio = Cadence.choreRatio(ch, now)
         Scored(ch, ratio, Cadence.state(ratio))
     }
     val attention = scored.filter { it.state == CadenceState.OVERDUE || it.state == CadenceState.DUE_SOON }.sortedByDescending { it.ratio ?: 0.0 }
@@ -726,8 +726,7 @@ private fun ChoresSection(controller: LauncherController, chores: List<Chore>) {
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (ch in pinned) {
-                val el = Cadence.elapsedDays(ch.lastDoneAt, now)
-                ChoreRow(ch, Cadence.ratio(el, ch.targetCadenceDays), now, controller, showCategory = true)
+                ChoreRow(ch, Cadence.choreRatio(ch, now), now, controller, showCategory = true)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -794,7 +793,7 @@ private fun ChoreRow(chore: Chore, ratio: Double?, now: Instant, controller: Lau
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(chore.name, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val due = Cadence.formatNextDue(chore.lastDoneAt, chore.targetCadenceDays, now)
+                val due = Cadence.formatNextDue(chore, now)
                 Row {
                     if (showCategory && chore.category.isNotEmpty()) Text("${chore.category} · ", color = c.textMuted, fontSize = 12.sp, maxLines = 1)
                     Text(Cadence.formatElapsed(chore.lastDoneAt, now), color = c.textSecondary, fontSize = 12.sp)

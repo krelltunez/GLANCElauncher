@@ -647,7 +647,7 @@ data class ScoredPerson(val person: app.glance.launcher.data.Person, val ratio: 
 data class LastGlanceStats(
     val dueNow: Int,
     val dueSoon: Int,
-    /** Chores with a cadence that are neither due soon nor due now. */
+    /** Chores with a cadence or a planned date that are neither due soon nor due now. */
     val onTrack: Int,
     val doneToday: Int,
     val reachOut: Int,
@@ -669,7 +669,7 @@ data class LastGlanceStats(
 fun lastGlanceStats(chores: List<app.glance.launcher.data.Chore>, people: List<app.glance.launcher.data.Person>, now: Instant): LastGlanceStats {
     val today = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     val scored = chores.map { ch ->
-        val ratio = Cadence.ratio(Cadence.elapsedDays(ch.lastDoneAt, now), ch.targetCadenceDays)
+        val ratio = Cadence.choreRatio(ch, now)
         ScoredChore(ch, ratio, Cadence.state(ratio))
     }
     val attention = scored.filter { it.state == CadenceState.OVERDUE || it.state == CadenceState.DUE_SOON }.sortedByDescending { it.ratio ?: 0.0 }
@@ -868,7 +868,7 @@ private fun ChoresCard(controller: LauncherController, stats: LastGlanceStats, p
                 Column(Modifier.weight(1f)) {
                     // Up next reads quieter than what is due.
                     Text(s.chore.name, color = if (plan.caughtUp) c.textSecondary else c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val due = Cadence.formatNextDue(s.chore.lastDoneAt, s.chore.targetCadenceDays, now)
+                    val due = Cadence.formatNextDue(s.chore, now)
                     Text(
                         Cadence.formatElapsed(s.chore.lastDoneAt, now) + (if (due != null) " - $due" else ""),
                         color = c.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

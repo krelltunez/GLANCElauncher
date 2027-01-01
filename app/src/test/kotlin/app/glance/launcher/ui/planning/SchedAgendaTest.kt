@@ -223,6 +223,39 @@ class SchedAgendaTest {
     }
 
     @Test
+    fun `the running task says what it has left and the next one when it starts, and no other`() {
+        val running = task("Running", start = 10 * 60, dur = 62)
+        val noLength = task("No length", start = 10 * 60 + 10, dur = 0)
+        val done = task("Done", start = 10 * 60 + 30, done = true)
+        val skipped = task("Skipped", start = 10 * 60 + 40, source = TaskSource.CALENDAR).copy(skipped = true)
+        val missed = task("Missed", start = 10 * 60 + 45).copy(missed = true)
+        val next = task("Next", start = 11 * 60 + 32)
+        val together = task("Together", start = 11 * 60 + 32, source = TaskSource.CALENDAR)
+        val later = task("Later", start = 15 * 60)
+        val tomorrow = task("Tomorrow", date = today.plusDays(1), start = 11 * 60 + 32)
+        val over = task("Over", start = 9 * 60)
+        val allDay = task("All day", start = null, allDay = true)
+        val rows = listOf(running, noLength, done, skipped, missed, next, together, later, over, allDay)
+        val start = SchedAgenda.nextStart(rows, now)
+        assertEquals(11 * 60 + 32, start)
+        assertEquals(
+            listOf("42m left", "20m left", null, null, null, "in 1h 12m", "in 1h 12m", null, null, null, null),
+            (rows + tomorrow).map { SchedAgenda.countdown(it, now, start) },
+        )
+        // With the next one filtered away, the one after it is next.
+        assertEquals(15 * 60, SchedAgenda.nextStart(rows - next - together, now))
+        assertEquals(null, SchedAgenda.nextStart(listOf(over, running), now))
+    }
+
+    @Test
+    fun `a task from the night before counts down to its real end`() {
+        val night = task("Night", date = today.minusDays(1), start = 23 * 60, dur = 120)
+        val halfPastMidnight = LocalDateTime.of(2026, 10, 17, 0, 30, 40)
+        assertEquals("30m left", SchedAgenda.countdown(night, halfPastMidnight, null))
+        assertEquals(null, SchedAgenda.countdown(night, today.atTime(1, 0), null))
+    }
+
+    @Test
     fun `an event fades once it has ended, and only then`() {
         val ended = SchedAgenda.cardState(task("Ended", start = 9 * 60, dur = 60, source = TaskSource.CALENDAR), now, true)
         assertTrue(ended.finishedEvent); assertFalse(ended.pastDue)

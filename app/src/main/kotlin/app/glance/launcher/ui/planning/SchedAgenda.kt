@@ -1,6 +1,7 @@
 package app.glance.launcher.ui.planning
 
 import app.glance.daydial.formatClock
+import app.glance.daydial.formatDuration
 import app.glance.launcher.data.Goal
 import app.glance.launcher.data.GoalStatus
 import app.glance.launcher.data.GroupedTasks
@@ -13,6 +14,7 @@ import app.glance.launcher.data.Task
 import app.glance.launcher.data.TaskSource
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * The SCHED agenda model, ported from dayGLANCE's `useSchedAgendaState.js`, `schedAgenda.js`
@@ -207,6 +209,31 @@ object SchedAgenda {
             pastDue = timePassed && !isEvent && !task.missed && !task.completed && !inProgress,
             finishedEvent = timePassed && isEvent,
         )
+    }
+
+    /**
+     * When the next of today's [rows] starts, in minutes past midnight, or null. [rows] are the ones
+     * the agenda shows today: with the next one filtered away, no card would say so (`timeLeft.js`).
+     */
+    fun nextStart(rows: List<Task>, now: LocalDateTime): Int? {
+        val nowMin = now.hour * 60 + now.minute
+        return rows.filter { it.date == now.toLocalDate() && !it.isAllDay && !it.completed && !it.isOff }
+            .mapNotNull { it.startMin }.filter { it > nowMin }.minOrNull()
+    }
+
+    /**
+     * A card's countdown (dayGLANCE #2696): "42m left" on the one running, to its real end across
+     * midnight, and "in 1h 12m" on the one starting at [nextStart]. Null on every other card.
+     */
+    fun countdown(task: Task, now: LocalDateTime, nextStart: Int?): String? {
+        val start = task.startMin ?: return null
+        val date = task.date ?: return null
+        if (cardState(task, now, use24 = true).inProgress) {
+            val end = date.atStartOfDay().plusMinutes((start + if (task.durationMin > 0) task.durationMin else 30).toLong())
+            return "${formatDuration(ChronoUnit.MINUTES.between(now.truncatedTo(ChronoUnit.MINUTES), end).toInt())} left"
+        }
+        if (start != nextStart || date != now.toLocalDate() || task.isAllDay || task.completed || task.isOff) return null
+        return "in ${formatDuration(start - now.hour * 60 - now.minute)}"
     }
 
     /** `scheduleTaskAtNextSlot`: the next quarter hour after now, as minutes past midnight (may run past the day). */

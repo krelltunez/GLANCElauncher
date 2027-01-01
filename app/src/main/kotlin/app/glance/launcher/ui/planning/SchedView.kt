@@ -170,6 +170,9 @@ fun SchedView(
     }
     val visibleDays = SchedAgenda.visible(days, controller.schedShowEmptyDays, today, todayRoutines.isNotEmpty())
 
+    // The next one among today's cards says when it starts.
+    val nextStart = remember(days, today, now) { SchedAgenda.nextStart(days.firstOrNull { it.date == today }?.tasks.orEmpty(), now) }
+
     fun dayLabel(d: LocalDate): String {
         val base = d.format(DateTimeFormatter.ofPattern("EEEE, MMM d", locale))
         return when (d) {
@@ -232,7 +235,7 @@ fun SchedView(
                 // The night before's tasks still running past midnight, first, and not this day's own.
                 for (p in day.continuations) SchedTaskCard(p.task, controller, projects, use24, now, continuation = p)
                 if (day.tasks.isNotEmpty()) {
-                    for (t in day.tasks) SchedTaskCard(t, controller, projects, use24, now)
+                    for (t in day.tasks) SchedTaskCard(t, controller, projects, use24, now, nextStart = nextStart)
                 } else {
                     DashedButton(
                         icon = GlanceIcons.Plus, label = "Add task", iconSize = 13.dp,
@@ -321,7 +324,8 @@ private fun DashedButton(icon: ImageVector, label: String, iconSize: Dp, onClick
  * `SchedTaskCard`: two lines, title then meta row. [showOverdueDate] prints the row's own date
  * (the Overdue section); [isInbox] marks an Inbox deadline row; [onSchedule] adds the
  * schedule-for-today action and hides postpone; [continuation] draws the card as the piece of a
- * task from the night before, though every action is still on the task itself.
+ * task from the night before, though every action is still on the task itself. [nextStart] is when
+ * the next of today's tasks starts: a card starting then says how long until it does.
  */
 @Composable
 private fun SchedTaskCard(
@@ -334,6 +338,7 @@ private fun SchedTaskCard(
     isInbox: Boolean = false,
     onSchedule: ((Task) -> Unit)? = null,
     continuation: Overnight.Continuation? = null,
+    nextStart: Int? = null,
 ) {
     val c = GlanceTheme.colors
     val context = LocalContext.current
@@ -344,6 +349,7 @@ private fun SchedTaskCard(
     val readOnly = isEvent || task.missed
     val state = SchedAgenda.cardState(task, now, use24)
     val timeLabel = if (continuation != null) "${formatClock(continuation.startMinutes, use24)} · ${continuation.minutes}m" else state.timeLabel
+    val countdown = SchedAgenda.countdown(task, now, nextStart)
     val tags = task.tags
     val project = projects.firstOrNull { it.id == task.projectId }
     val linkUrl = remember(task.title, task.notes) { URL_REGEX.find(task.title)?.value ?: URL_REGEX.find(task.notes)?.value }
@@ -398,7 +404,7 @@ private fun SchedTaskCard(
                     if (showOverdueDate && ownDate != null) {
                         Text(ownDate.format(monthDay), color = Amber500, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
-                    if (state.inProgress) NowBadge()
+                    if (state.inProgress) NowBadge(countdown ?: "Now")
                     if (task.isOff) Text(if (task.missed) "MISSED" else "SKIPPED", color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false)
                     if (timeLabel.isNotEmpty()) {
                         Text(
@@ -406,6 +412,9 @@ private fun SchedTaskCard(
                             color = if (state.pastDue) Red400 else c.textSecondary,
                             fontWeight = if (state.pastDue) FontWeight.Medium else FontWeight.Normal,
                         )
+                    }
+                    if (countdown != null && !state.inProgress) {
+                        Text(countdown, color = c.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                     }
                     if (continuation != null) {
                         Text(
@@ -448,12 +457,10 @@ private fun SchedTaskCard(
                             modifier = Modifier.weight(1f, fill = false).alpha(0.75f),
                         )
                     }
-                    if (project != null) {
-                        if (tags.isEmpty()) Spacer(Modifier.weight(1f))
-                        ProjectPill(project, 12.sp)
-                    }
                 }
             }
+            // A line of its own, as in the app: in the row a countdown left it no room.
+            if (project != null) ProjectPill(project, 12.sp, maxWidth = Dp.Infinity)
         }
         if (onSchedule != null && !task.completed && !isEvent) {
             ActionButton(GlanceIcons.CalendarPlus, "Schedule for today") { onSchedule(task) }
@@ -590,21 +597,21 @@ private fun SchedRoutinePills(routines: List<Routine>, today: LocalDate, control
 }
 
 @Composable
-private fun ProjectPill(project: Project, size: androidx.compose.ui.unit.TextUnit) {
+private fun ProjectPill(project: Project, size: androidx.compose.ui.unit.TextUnit, maxWidth: Dp = 192.dp) {
     val c = GlanceTheme.colors
     val pc = hexColor(project.colorHex)
     Text(
         project.title, color = pc, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier
-            .widthIn(max = 192.dp)
+            .widthIn(max = maxWidth)
             .background(pc.copy(alpha = if (c.isDark) 0.22f else 0.12f), RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
-/** The pulsing red dot and "Now" of a card whose window contains the current minute. */
+/** The pulsing red dot of a card whose window contains the current minute, and the time it has left. */
 @Composable
-private fun NowBadge() {
+private fun NowBadge(label: String) {
     val pulse = rememberInfiniteTransition(label = "now")
     val alpha by pulse.animateFloat(
         initialValue = 1f, targetValue = 0.5f,
@@ -612,7 +619,7 @@ private fun NowBadge() {
     )
     Row(Modifier.alpha(alpha), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).background(Red500, CircleShape))
-        Text("NOW", color = Red500, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+        Text(label, color = Red500, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 

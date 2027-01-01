@@ -1296,3 +1296,13 @@ entries by number, so the numbers never change. Files and pull requests named "i
       lastGLANCE that does not send that moment gives a chore that is fine until its due day.
     - Done here ends both at once, as it does in the app.
     - Setting them stays in lastGLANCE: a tap on the chore opens its details, where both are.
+
+101. **Two cards in the agenda count down.** dayGLANCE's SCHED does since its #2696: the card
+    running says "42m left" where it said "Now", to its real end across midnight, and the next one
+    today says "in 1h 12m" after its time. A number on every card would be noise.
+
+    - Next is the next one the agenda shows: with it filtered away no card would say so. Several
+      that start together all say it.
+    - All-day, completed, skipped and missed rows neither run nor come next.
+    - The project has a line of its own under the card's times, as in the app: with a countdown in
+      the row it had no room. A card with a project is a line taller.
